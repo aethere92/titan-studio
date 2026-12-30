@@ -125,10 +125,10 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
     const kd = (e: KeyboardEvent) => {
       if (editingControl(e) || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.code === 'Escape') return stop()
-      if (e.code === 'KeyF' && !e.repeat) { if (document.pointerLockElement) document.exitPointerLock(); else void el.requestPointerLock() ; return }
+      if (e.code === 'KeyF' && !e.repeat && el.requestPointerLock) { if (document.pointerLockElement) document.exitPointerLock(); else void el.requestPointerLock() ; return }
       if (e.code === 'KeyG' && !e.repeat) return setFly(!useStore.getState().fly)
       if (!/^(Arrow|Key[WASDQE]$|Shift)/.test(e.code)) return
-      if (e.code.startsWith('Arrow') && useStore.getState().selection.length) return
+      if (e.code.startsWith('Arrow') && !useStore.getState().tourFull && useStore.getState().selection.length) return
       e.preventDefault(); keys.current.add(e.code); stop(); invalidate()
     }
     const ku = (e: KeyboardEvent) => { keys.current.delete(e.code) }, wake = () => invalidate(), off = useWalker.subscribe(wake), leave = () => { hover.at = null; invalidate() }

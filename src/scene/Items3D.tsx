@@ -20,8 +20,8 @@ export const Item3D = memo(function Item3D({ item, walking, onGrab }: { item: It
   const detailed = useMemo(() => { const g = source?.clone(); g?.traverse((o) => { o.raycast = none }); return g }, [source])
   if (!p) return null
   const flat = isFlat(p), passes = () => {
-    const { selection, multi, pickObjects, replacing } = useStore.getState()
-    return replacing || (walking && !pickObjects && !multi && !selection.includes(item.id))
+    const { selection, multi, pickObjects, replacing, tourFull } = useStore.getState()
+    return tourFull || replacing || (walking && !pickObjects && !multi && !selection.includes(item.id))
   }
   return (
     <group position={[item.x / 1000, item.z / 1000, item.y / 1000]} rotation-y={(-item.rot * Math.PI) / 180}>

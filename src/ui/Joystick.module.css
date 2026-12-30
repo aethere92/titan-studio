@@ -6,3 +6,6 @@
 .card { position: absolute; z-index: 4; left: 12px; bottom: 12px; padding: 12px 44px 12px 16px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); font-size: 13.5px; }
 .card > button { position: absolute; right: 4px; top: 4px; } .card dl { margin: 0; display: grid; gap: 4px; } .card dl > div { display: flex; gap: 10px; } .card dt { flex: none; width: 92px; font-weight: 640; } .card dd { margin: 0; color: var(--ink-2); }
 @media (pointer: coarse) { .card { left: 8px; right: 8px; bottom: auto; top: 64px; } }
+
+[data-tour-full] .pad { left: calc(20px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+[data-tour-full] .lift { right: calc(20px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); }

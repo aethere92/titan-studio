@@ -1,5 +1,5 @@
 import { Tooltip } from 'radix-ui'
-import { ArmchairIcon, LayoutTemplate, PaintRoller, Ruler } from 'lucide-react'
+import { ArmchairIcon, LayoutTemplate, Minimize, PaintRoller, Ruler } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { PlanView } from '../plan/PlanView'
 import { arrowDelta, editingControl } from '../state/keyboard'
@@ -17,7 +17,8 @@ import { PreviewBar, SetupsPanel } from './SetupsPanel'
 import { StageTools } from './StageTools'
 import { TourHelp } from './TourHelp'
 import { IncomingBar, TopBar } from './TopBar'
-import { cx } from './kit'
+import { Btn, cx } from './kit'
+import { leaveTourFullscreen, useTourFullscreen } from './tourFullscreen'
 import { isPhone, useStage } from './responsive'
 import s from './App.module.css'
 
@@ -34,6 +35,8 @@ export function App() {
   const preview = useStore(v => !!v.preview), replacing = useStore(v => v.replacing)
   const [seen3d, setSeen] = useState(false)
   const stage = useStage(), with3d = stage.scene, walking = view === 'walk' || (view === 'split' && splitWalk)
+  const canExpand = walking && with3d
+  const { full, enterButton, exitButton } = useTourFullscreen(canExpand)
   useEffect(() => { if (with3d) setSeen(true) }, [with3d])
   // Opened straight on the plan, the 3D engine arrives while the browser is idle.
   useEffect(() => { const t = setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(() => void load3D()) : void load3D()), 600); return () => clearTimeout(t) }, [])
@@ -53,8 +56,8 @@ export function App() {
 
   return (
     <Tooltip.Provider delayDuration={350}>
-      <div className={s.app} data-panel={panel ?? undefined} data-selected={selected ? '' : undefined}>
-        <TopBar />
+      <div className={s.app} data-tour-full={full || undefined} data-panel={panel ?? undefined} data-selected={selected ? '' : undefined}>
+        <TopBar tourButton={canExpand ? enterButton : undefined} />
         {incoming && <IncomingBar />}
         {preview && <PreviewBar />}
         <nav className={s.rail} aria-label="Instrumente">
@@ -75,10 +78,14 @@ export function App() {
           {(with3d || seen3d) && (
             <section className={s.pane} hidden={!with3d} aria-label={walking ? 'Tur virtual' : 'Vedere 3D'}>
               <Suspense fallback={<p className={s.loading}>Se pregătește vederea 3D…</p>}><SceneView active={with3d} /></Suspense>
-              {walking && <><Joystick /><TourHelp /></>}
+              {walking && <><Joystick />{!full && <TourHelp />}</>}
             </section>
           )}
-          <StageTools />
+          {full ? (
+            <Btn ref={exitButton} className={s.leave} icon aria-label="Ieși din ecran complet" title="Ieși din ecran complet (Esc)" onClick={leaveTourFullscreen}>
+              <Minimize />
+            </Btn>
+          ) : <StageTools />}
           <Toast />
         </main>
         {selected && !replacing && <Inspector item={selected} />}
@@ -105,6 +112,10 @@ function useShortcuts() {
     const on = (e: KeyboardEvent) => {
       if (editingControl(e)) return
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
+      if (useStore.getState().tourFull) {
+        if (key === 'escape') { e.preventDefault(); leaveTourFullscreen() }
+        return
+      }
       if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
       if (mod && key === 'y') { e.preventDefault(); redo(); return }
       const { selection, view, replacing } = useStore.getState(), id = selection[0]

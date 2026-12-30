@@ -30,3 +30,17 @@
   .rail { min-height: 0; overflow-y: auto; flex-direction: column; border: 0; border-right: 1px solid var(--line); padding: 4px; }
   .rail button { flex: none; padding: 6px 0; gap: 2px; font-size: 11px; } .panel { width: min(300px, 42vw); height: auto; border: 0; border-left: 1px solid var(--line); }
 }
+
+/* Keep the live canvas and editor mounted so exiting restores the exact workspace. */
+.app[data-tour-full] { padding: 0; grid-template: 'stage' minmax(0, 1fr) / minmax(0, 1fr); }
+.app[data-tour-full] > :not(.stage), .app[data-tour-full] .split > .pane:first-child { display: none; }
+.app[data-tour-full] .split { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.app[data-tour-full] .split .pane { border: 0; }
+.app[data-tour-full] .toastHost { bottom: auto; top: calc(env(safe-area-inset-top) + 70px); }
+.stage .leave {
+  position: absolute; z-index: 6; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px);
+  width: 44px; height: 44px; border-radius: 14px; color: white; background: rgb(26 23 32 / .66);
+  border: 1px solid rgb(255 255 255 / .35); box-shadow: var(--shadow);
+}
+.stage .leave:hover { color: white; background: rgb(26 23 32 / .88); }
+.stage .leave:focus-visible { outline: 2px solid white; }

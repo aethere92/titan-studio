@@ -49,6 +49,14 @@ Datele sunt locale fiecărui browser și fiecărei origini. Aplicația citește 
 
 Aplicația de pe [design-vechi](https://github.com/aethere92/titan-studio/tree/design-vechi) folosește un alt format de date. Versiunea Opus păstrează salvările vechi în browser fără a le importa. Linkurile vechi de forma `#proiect=` și exporturile vechi se deschid cu aplicația de pe acea ramură.
 
+## Tur pe ecran complet
+
+În **Tur** sau în **Split** cu turul activ, apasă pictograma cu patru colțuri de lângă „Trimite”. Mergi cu joystickul, tastele sau apăsând pe podea. Butonul din dreapta sus sau Esc readuce panourile și selecția. Modul extins se activează manual după reîncărcarea paginii.
+
+Pe iPhone, turul umple zona vizibilă a filei. Pentru a elimina barele Safari, folosește **Partajați → Adăugați la ecranul principal**, activează **Deschideți ca aplicație web** și pornește Titan Studio din pictogramă. [Instrucțiunile Apple](https://support.apple.com/ro-ro/guide/iphone/iphea86e5236/ios) descriu și cum poți adăuga opțiunea în meniul de partajare. Dacă amenajările din Safari lipsesc în aplicația de pe ecranul principal, transferă-le prin „Descarcă fișier” și „Deschide fișier”.
+
+Pentru verificarea în Edge și WebKit touch, rulează `npm run build:pages` și apoi `npm run test:fullscreen`. Testul simulează lipsa accesului la ecran complet nativ, redimensionarea zonei vizibile și deschiderea de pe ecranul principal.
+
 ## Editare și vizualizare
 
 - **Selectare multiplă** apare după selectarea unei piese. Atinge piesele pe care vrei să le adaugi sau să le scoți din selecție. Pe calculator poți folosi și Shift + clic. În Tur activează mai întâi „Selectează obiecte cu click”. Trage orice piesă selectată sau folosește săgețile pentru a deplasa grupul. O piesă blocată împiedică mutarea întregului grup.

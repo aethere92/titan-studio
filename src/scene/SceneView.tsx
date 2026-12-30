@@ -42,10 +42,11 @@ export default function SceneView({ active }: { active: boolean }) {
 const target = new T.Object3D(); target.position.set(4.6, 0, 3.4); target.updateMatrixWorld()
 
 function Contents({ walking, active, host, onReady }: { walking: boolean; active: boolean; host: React.RefObject<HTMLDivElement | null>; onReady: (v: boolean) => void }) {
+  const full = useStore(v => v.tourFull)
   const selection = useStore(v => v.selection), multi = useStore(v => v.multi), replacing = useStore(v => v.replacing)
   const house = useHouse(), design = useDesign(), selected = useSelected()
   const walls = useStore((v) => v.walls), room = useStore((v) => v.room), dragging = useStore((v) => v.dragging), doors = useStore((v) => v.showDoors)
-  const paintRoom = useStore((v) => (v.panel === 'finishes' ? v.paintRoom : null)), surface = useStore((v) => v.surface), models = useModels((m) => m.ready)
+  const paintRoom = useStore((v) => (!v.tourFull && v.panel === 'finishes' ? v.paintRoom : null)), surface = useStore((v) => v.surface), models = useModels((m) => m.ready)
   const { gl, camera, invalidate, scene } = useThree(), size = useThree((v) => v.size)
   const obstacles = useMemo(() => (walking ? walkObstacles(house, design.items) : []), [walking, house, design.items])
   const [warm, setWarm] = useState(false)
@@ -101,7 +102,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
      The grabbed point stays under the pointer, on a plane at the height where it was grabbed. */
   const grab = useCallback((e: ThreeEvent<PointerEvent>, item: Item) => {
     const native = e.nativeEvent
-    if (e.button !== 0 || additive(native) || useStore.getState().replacing || !useStore.getState().selection.includes(item.id) || item.locked || useStore.getState().preview || useStore.getState().incoming) return
+    if (useStore.getState().tourFull || e.button !== 0 || additive(native) || useStore.getState().replacing || !useStore.getState().selection.includes(item.id) || item.locked || useStore.getState().preview || useStore.getState().incoming) return
     e.stopPropagation()
     const h = e.point.y, start = { x: native.clientX, y: native.clientY }, p = ground(start.x, start.y, h)
     if (!p) return
@@ -125,7 +126,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
   /* What a click on the building means depends on what the person is doing: painting, walking or just looking. */
   const now = useRef({ walking, house, obstacles }); now.current = { walking, house, obstacles }
   const surfaces = useMemo((): Surfaces => {
-    const painting = () => useStore.getState().panel === 'finishes'
+    const painting = () => !useStore.getState().tourFull && useStore.getState().panel === 'finishes'
     const pick = (room: RoomId | undefined, surface: Side | 'floor') => { if (room) useStore.setState({ paintRoom: room, surface, selection: [], multi: false, replacing: false, details: null }) }
     return {
       wall: {
@@ -150,7 +151,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
           e.stopPropagation(); if (e.delta > 6) return
           const at = { x: e.point.x * 1000, y: e.point.z * 1000 }, { house, walking, obstacles } = now.current
           if (painting()) return pick(roomAt(house, at.x, at.y)?.id, 'floor')
-          if (!walking || useStore.getState().selection.length) return select(null)
+          if (!walking || (!useStore.getState().tourFull && useStore.getState().selection.length)) return select(null)
           if (useStore.getState().fly) return
           const path = route(useWalker.getState(), at, house, obstacles)
           if (path.length) { useWalker.setState({ path }); invalidate() } else toast('Nu se poate ajunge acolo. Alege un loc liber pe podea.')
@@ -166,7 +167,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
       {software ? <AdaptiveResolution /> : <Renderer sun={sun} daylight={daylight} />}
       <House3D house={house} finishes={design.finishes} walls={walls} room={room} walking={walking} doors={doors} on={surfaces} marked={paintRoom && surface !== 'floor' && surface !== 'walls' ? { room: paintRoom, side: surface } : null} />
       {warm && design.items.map((i) => <Item3D key={i.id} item={i} walking={walking} onGrab={grab} />)}
-      {selected && (selection.length > 1 || multi || replacing
+      {!full && selected && (selection.length > 1 || multi || replacing
         ? design.items.filter(i => selection.includes(i.id)).map(i => <Outline key={i.id} item={i} bad={!!issues(i, house, design.items, i.id).length} />)
         : <Selection3D item={selected} ground={ground} />)}
       {walking ? <WalkRig obstacles={obstacles} /> : <OrbitRig />}

@@ -1,18 +1,19 @@
 import { DropdownMenu as M, ToggleGroup } from 'radix-ui'
-import { Box, Check, ChevronDown, Columns2, Copy, Download, FilePlus2, Footprints, Pencil, Redo2, Share2, SquareDashed, Trash2, Undo2, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Box, Check, ChevronDown, Columns2, Copy, Download, FilePlus2, Footprints, Maximize, Pencil, Redo2, Share2, SquareDashed, Trash2, Undo2, Upload } from 'lucide-react'
+import { useRef, useState, type RefObject } from 'react'
 import { goRoom } from '../state/teleport'
 import { addLayout } from '../state/layoutActions'
 import { makeLink, pack, unpack, protectedLinks } from '../state/share'
 import { blankDesign, createVariant, deleteVariant, design, openVariant, receive, redo, renameVariant, toast, undo, useStore, type View } from '../state/store'
 import { Btn, cx, Dialog, IconBtn } from './kit'
+import { enterTourFullscreen } from './tourFullscreen'
 import s from './TopBar.module.css'
 import menu from './menu.module.css'
 
 const views: { id: View; label: string; icon: typeof Box }[] = [
   { id: 'plan', label: 'Plan', icon: SquareDashed }, { id: 'split', label: 'Split', icon: Columns2 }, { id: '3d', label: '3D', icon: Box }, { id: 'walk', label: 'Tur', icon: Footprints },
 ]
-export function TopBar() {
+export function TopBar({ tourButton }: { tourButton?: RefObject<HTMLButtonElement | null> }) {
   const view = useStore((v) => v.view), canUndo = useStore((v) => v.past.length > 0), canRedo = useStore((v) => v.future.length > 0), incoming = useStore((v) => v.incoming)
   const preview = useStore(v => !!v.preview)
   const [link, setLink] = useState<string | null>(null)
@@ -34,6 +35,7 @@ export function TopBar() {
       <div className={s.actions}>
         <IconBtn label="Anulează (Ctrl+Z)" disabled={!canUndo || preview} onClick={undo}><Undo2 /></IconBtn>
         <IconBtn label="Refă (Ctrl+Y)" disabled={!canRedo || preview} onClick={redo}><Redo2 /></IconBtn>
+        {tourButton && <IconBtn ref={tourButton} label="Tur pe ecran complet" tone="soft" onClick={enterTourFullscreen}><Maximize /></IconBtn>}
         <Btn tone="primary" onClick={share} disabled={!!incoming || preview} aria-label="Trimite configurația"><Share2 /><span className={s.wideOnly}>Trimite</span></Btn>
       </div>
       <Dialog open={!!link} onClose={() => setLink(null)} title="Trimite configurația">{link && <ShareBody url={link} />}</Dialog>

@@ -18,3 +18,15 @@
   .wideOnly { display: none; }
   .bar { grid-template-columns: minmax(0, 1fr) auto auto; padding: 3px 8px; } .views { grid-row: 1; grid-column: 2; } .views button { padding: 0 12px; height: 34px; }
 }
+
+@media (min-width: 821px) and (max-width: 1030px) {
+  .actions { gap: 2px; }
+  .wideOnly { display: none; }
+  .views button { padding: 0 10px; }
+}
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 750px) {
+  .bar { gap: 2px; }
+  .actions { gap: 0; }
+  .views button { padding: 0 6px; }
+  .variant { padding: 0 4px; }
+}

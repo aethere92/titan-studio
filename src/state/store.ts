@@ -33,6 +33,7 @@ interface State {
   details: boolean | null
   room: RoomId | null
   view: View
+  tourFull: boolean
   /** Camera used by the 3D pane in split view. */
   splitWalk: boolean
   panel: Panel
@@ -75,7 +76,7 @@ function restore(): Pick<State, 'variants' | 'activeId'> {
 
 export const useStore = create<State>(() => ({
   ...restore(), incoming: null, preview: null, saving: 'saved', past: [], future: [], selection: [], multi: false, replacing: false, details: null, room: null,
-  view: 'walk', minutes: 600, fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
+  view: 'walk', tourFull: false, minutes: 600, fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
 }))
 const { getState: get, setState: set } = useStore
 const HELP = 'titan-studio.help'
