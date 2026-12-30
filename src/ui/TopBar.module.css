@@ -15,5 +15,6 @@
   .wideOnly { display: none; } .actions { gap: 0; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
+  .wideOnly { display: none; }
   .bar { grid-template-columns: minmax(0, 1fr) auto auto; padding: 3px 8px; } .views { grid-row: 1; grid-column: 2; } .views button { padding: 0 12px; height: 34px; }
 }

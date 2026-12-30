@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { useStore } from '../state/store'
 
-const phone = matchMedia('(max-width: 820px)')
+const phone = matchMedia('(max-width: 820px), (max-height: 480px) and (orientation: landscape)')
 export const isPhone = () => phone.matches
 const watch = (fn: () => void) => { phone.addEventListener('change', fn); return () => phone.removeEventListener('change', fn) }
 

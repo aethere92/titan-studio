@@ -1,13 +1,17 @@
 <!doctype html><html lang="ro"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Titan Studio · Acces privat</title>
-<style>
-*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#203731;color:#253831;font:15px system-ui}
-main{width:min(92vw,410px);background:#faf9f5;padding:38px;border-radius:22px;box-shadow:0 28px 80px #091c1766}small{letter-spacing:.18em;font-weight:650;color:#637a6e}h1{font:42px Georgia;margin:12px 0 32px}input,button{font:inherit;width:100%;padding:14px;border:1px solid #d3dbd5;border-radius:10px;margin-top:8px}button{background:#215447;color:white;cursor:pointer;margin-top:16px}output{display:block;font-size:13px;margin-top:14px}svg{display:block;margin-bottom:32px}
+<style id="access-style">
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#203731;color:#253831;font:16px system-ui;padding:12px}
+@media(max-height:480px){body main{padding:18px}body main svg{display:none}body main h1{font-size:30px;margin:6px 0}}
+main{width:min(100%,410px);min-width:0;background:#faf9f5;padding:clamp(20px,8vw,38px);border-radius:22px;box-shadow:0 28px 80px #091c1766}small{letter-spacing:.18em;font-weight:650;color:#637a6e}h1{font:42px Georgia;margin:12px 0 32px}input,button{font:inherit;width:100%;padding:14px;border:1px solid #d3dbd5;border-radius:10px;margin-top:8px}button{background:#215447;color:white;cursor:pointer;margin-top:16px}output{display:block;font-size:13px;margin-top:14px}svg{display:block;margin-bottom:32px}
 </style><main><svg width="52" height="52" viewBox="0 0 52 52" stroke="#215447" fill="none" stroke-width="2"><path d="M3 14 26 2l23 12v24L26 50 3 38zM3 14l23 12 23-12M26 26v24M15 20v12l11 6 11-6V20M15 20l11-6 11 6"/></svg><small>SPAȚIU PRIVAT</small><h1>Titan Studio</h1>
-<form><label>Parola de acces<input required type="password" autocomplete="current-password" autofocus></label><button>Deschide studioul →</button><output aria-live="polite"></output></form></main>
+<form><label>Parola de acces<input required type="password" autocomplete="current-password"></label><button>Deschide studioul →</button><output aria-live="polite"></output></form></main>
 <script>
-document.querySelector('form').onsubmit=async e=>{
+const form=document.querySelector('form')
+if(matchMedia('(pointer: fine)').matches)form.querySelector('input').focus()
+form.onsubmit=async e=>{
  e.preventDefault()
  const [input,button,out]=e.target.elements
+ input.blur()
  button.disabled=true;out.textContent='Se deblochează…'
  try{
  const data=Uint8Array.from(atob('PAYLOAD'),c=>c.charCodeAt(0))
@@ -16,7 +20,20 @@ document.querySelector('form').onsubmit=async e=>{
  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(0,16),iterations:600000,hash:'SHA-256'},source,{name:'AES-GCM',length:256},false,['decrypt'])
  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.subarray(28))
  const html=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
- document.open();document.write(html);document.close()
+ // Keep the viewport and document stable while the mobile keyboard closes.
+ const page=new DOMParser().parseFromString(html,'text/html')
+ const entry=page.querySelector('script[type=module]')
+ const files=page.getElementById('titan-files')
+ if(!entry||!files||!page.getElementById('root'))throw new Error('Pachet incomplet')
+ const script=document.createElement('script')
+ script.type='module'
+ script.textContent=entry.textContent
+ document.title=page.title
+ document.getElementById('access-style').remove()
+ document.head.append(...page.querySelectorAll('style,link,meta[name=theme-color],meta[name=description]'),files)
+ document.body.replaceWith(page.body)
+ window.scrollTo(0,0)
+ document.body.append(script)
  }catch(err){button.disabled=false;out.textContent=err.name==='OperationError'?'Parolă incorectă sau fișier deteriorat.':'Folosește un browser modern și HTTPS.';input.focus()}
 }
 </script></html>

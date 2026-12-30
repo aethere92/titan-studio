@@ -1,4 +1,5 @@
 :root {
+  --app-height: min(100dvh, var(--visible-height, 100dvh)); --visible-top: 0px;
   --ink: #2b2238; --ink-2: #5d5470; --ink-3: #9a92aa; --line: #e3dfeb; --surface: #fff; --sheet: #faf9fc; --hover: #f3f0f9;
   --accent: #5b3bb5; --accent-soft: #ece6fa; --ok: #1c7455; --ok-soft: #e0f3eb; --warn: #9a5400; --warn-soft: #fdf0dc; --danger: #c0362c; --danger-soft: #fdeceb;
   --wall: #40364f; --wall-2: #6d6380;
@@ -7,6 +8,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--surface); }
+#root { position: fixed; inset: var(--visible-top) 0 auto; height: var(--app-height); }
 button, input, select { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:disabled { opacity: .35; cursor: default; }

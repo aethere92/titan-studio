@@ -8,7 +8,7 @@
 .tip { z-index: 60; padding: 5px 9px; border-radius: 7px; background: var(--ink); color: #fff; font-size: 12.5px; }
 @media (pointer: coarse) { .btn { min-height: 44px; } .icon { width: 44px; } .tip { display: none; } }
 .overlay { position: fixed; inset: 0; z-index: 40; background: rgb(43 34 56 / .35); }
-.dialog { position: fixed; z-index: 41; left: 50%; top: 50%; translate: -50% -50%; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; display: grid; gap: 14px; padding: 18px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+.dialog { position: fixed; z-index: 41; left: 50%; top: calc(var(--visible-top) + var(--app-height) / 2); translate: -50% -50%; width: min(440px, calc(100vw - 24px)); max-height: calc(var(--app-height) - 24px); overflow: auto; display: grid; gap: 14px; padding: 18px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
 .dialog:focus { outline: none; }
 .wide { width: min(1100px, calc(100vw - 24px)); }
 .dialogHead { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px -4px 0; }
