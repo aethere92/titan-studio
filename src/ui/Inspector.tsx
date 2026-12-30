@@ -22,7 +22,7 @@ export function Inspector({ item }: { item: Item }) {
     const g = free.find((x) => x.side === side)!, d = Math.max(0, mm) - g.dist
     patchItem(item.id, side === 'w' ? { x: item.x + d } : side === 'e' ? { x: item.x - d } : side === 'n' ? { y: item.y + d } : { y: item.y - d })
   }
-  const field = (label: string, value: number, set: (v: number) => void, o: Partial<Parameters<typeof CmField>[0]> = {}) => <CmField key={label} label={label} value={value} onCommit={set} onStep={(v) => nudge(() => set(v))} {...o} />
+  const field = (label: string, value: number, set: (v: number) => void, o: Partial<Parameters<typeof CmField>[0]> = {}) => <CmField key={label} label={label} value={value} disabled={item.locked} onCommit={set} onStep={(v) => nudge(() => set(v))} {...o} />
   return (
     <aside data-drawer className={s.card} data-open={open || undefined} aria-label={`Obiect selectat: ${p.name}`}>
       <div className={s.head}>
@@ -31,17 +31,21 @@ export function Inspector({ item }: { item: Item }) {
         <Btn icon aria-label="Deselectează" onClick={() => select(null)}><X /></Btn>
       </div>
       <div className={s.turn}>
-        <IconBtn label="Rotește 90° spre stânga" tone="soft" onClick={() => rotateItem(item.id, -90)}><RotateCcw /></IconBtn>
-        <input type="range" min={0} max={360} step={5} value={item.rot} aria-label="Rotire" style={{ '--at': `${(item.rot / 360) * 100}%` } as React.CSSProperties} onChange={(e) => { const v = Number(e.target.value); nudge(() => patchItem(item.id, { rot: turn(v) })) }} />
-        <IconBtn label="Rotește 90° spre dreapta" tone="soft" onClick={() => rotateItem(item.id, 90)}><RotateCw /></IconBtn>
+        <IconBtn disabled={item.locked} label="Rotește 90° spre stânga" tone="soft" onClick={() => rotateItem(item.id, -90)}><RotateCcw /></IconBtn>
+        <input disabled={item.locked} type="range" min={0} max={360} step={5} value={item.rot} aria-label="Rotire" style={{ '--at': `${(item.rot / 360) * 100}%` } as React.CSSProperties} onChange={(e) => { const v = Number(e.target.value); nudge(() => patchItem(item.id, { rot: turn(v) })) }} />
+        <IconBtn disabled={item.locked} label="Rotește 90° spre dreapta" tone="soft" onClick={() => rotateItem(item.id, 90)}><RotateCw /></IconBtn>
         {field('Unghi', item.rot, (v) => patchItem(item.id, { rot: turn(v) }), { unit: '°', min: -360, hideLabel: true })}
       </div>
       <div className={s.actions}>
         <Btn tone="soft" onClick={() => duplicateItem(item.id)}><CopyPlus />Copie</Btn>
-        <Btn tone="danger" onClick={() => removeItem(item.id)}><Trash2 />Șterge</Btn>
+        <Btn disabled={item.locked} tone="danger" onClick={() => removeItem(item.id)}><Trash2 />Șterge</Btn>
         <Btn aria-expanded={open} onClick={() => setOpen(!open)}>Detalii{open ? <ChevronDown /> : <ChevronUp />}</Btn>
       </div>
       <div className={s.details}>
+        <div className={s.flags}>
+          <label><input type="checkbox" checked={!!item.owned} onChange={e => patchItem(item.id, { owned: e.target.checked })} />Dețin piesa</label>
+          <label><input type="checkbox" checked={!!item.locked} onChange={e => patchItem(item.id, { locked: e.target.checked })} />Blochează poziția</label>
+        </div>
         <h3>Spațiu liber în jur, ca pe plan</h3>
         <div className={s.grid2}>
           {(['w', 'e', 'n', 's'] as Side[]).map((side) => { const g = free.find((x) => x.side === side); return g ? field(sideName[side], g.dist, (v) => setGap(side, v)) : <span key={side} /> })}

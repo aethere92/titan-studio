@@ -11,7 +11,8 @@ import { DimsPanel } from './DimsPanel'
 import { FinishesPanel } from './FinishesPanel'
 import { Inspector } from './Inspector'
 import { Joystick } from './Joystick'
-import { SetupsPanel } from './SetupsPanel'
+import { leavePreview } from '../state/layoutActions'
+import { PreviewBar, SetupsPanel } from './SetupsPanel'
 import { StageTools } from './StageTools'
 import { TourHelp } from './TourHelp'
 import { IncomingBar, TopBar } from './TopBar'
@@ -29,6 +30,7 @@ const tabs: { id: Exclude<Panel, null>; label: string; icon: typeof Ruler }[] = 
 export function App() {
   const view = useStore((v) => v.view), panel = useStore((v) => v.panel), splitWalk = useStore((v) => v.splitWalk), room = useStore((v) => v.room)
   const selected = useSelected(), incoming = useStore((v) => v.incoming)
+  const preview = useStore(v => !!v.preview)
   const [seen3d, setSeen] = useState(false)
   const stage = useStage(), with3d = stage.scene, walking = view === 'walk' || (view === 'split' && splitWalk)
   useEffect(() => { if (with3d) setSeen(true) }, [with3d])
@@ -49,9 +51,10 @@ export function App() {
       <div className={s.app} data-panel={panel ?? undefined} data-selected={selected ? '' : undefined}>
         <TopBar />
         {incoming && <IncomingBar />}
+        {preview && <PreviewBar />}
         <nav className={s.rail} aria-label="Instrumente">
           {tabs.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" aria-pressed={panel === id} onClick={() => openPanel(panel === id ? null : id)}><Icon /><span>{label}</span></button>
+            <button key={id} type="button" disabled={preview && id !== 'setups'} aria-pressed={panel === id} onClick={() => openPanel(panel === id ? null : id)}><Icon /><span>{label}</span></button>
           ))}
         </nav>
         {panel && !(selected && isPhone()) && (
@@ -97,7 +100,10 @@ function useShortcuts() {
       if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
       if (mod && key === 'y') { e.preventDefault(); redo(); return }
       const { selected: id, view } = useStore.getState()
-      if (key === 'escape') { useStore.setState({ measuring: false }); select(null); return }
+      if (key === 'escape') {
+        if (useStore.getState().preview) return leavePreview()
+        useStore.setState({ measuring: false }); select(null); return
+      }
       if (!id) return
       if (mod && key === 'd') { e.preventDefault(); duplicateItem(id); return }
       if (mod) return

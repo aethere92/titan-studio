@@ -13,7 +13,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const hex = /^#[0-9a-f]{6}$/i
 
 /** Links and files are untrusted. Keeps known fields inside sane limits and drops everything else. */
-export function sanitize(raw: unknown): Design {
+export function sanitize(raw: unknown, limit = 300): Design {
   if (!isObj(raw)) throw new Error('Date invalide')
   const house: Overrides = {}
   if (isObj(raw.house)) for (const k of sketchKeys) {
@@ -21,7 +21,7 @@ export function sanitize(raw: unknown): Design {
     if (v !== null && v !== sketch[k].mm) house[k] = Math.round(v)
   }
   const items: Item[] = []
-  for (const r of Array.isArray(raw.items) ? raw.items.slice(0, 300) : []) {
+  for (const r of Array.isArray(raw.items) ? raw.items.slice(0, limit) : []) {
     if (!isObj(r) || typeof r.product !== 'string') continue
     const p = productById(r.product)
     const x = num(r.x, -5000, 30000), y = num(r.y, -5000, 30000)
@@ -29,6 +29,7 @@ export function sanitize(raw: unknown): Design {
     items.push({
       id: uid(), product: p.id, x, y, z: num(r.z, 0, 5000) ?? 0, rot: (((num(r.rot, -3600, 3600) ?? 0) % 360) + 360) % 360,
       w: num(r.w, 10, 8000) ?? p.w, d: num(r.d, 10, 8000) ?? p.d, h: num(r.h, 1, 5000) ?? p.h,
+      ...(r.owned === true && { owned: true }), ...(r.locked === true && { locked: true }),
       ...(typeof r.color === 'string' && hex.test(r.color) ? { color: r.color } : {}),
     })
   }

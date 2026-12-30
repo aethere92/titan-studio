@@ -3,19 +3,27 @@ import type { Design, Finish, Item, Overrides, RoomId, Side, Surface } from '../
 import { snapAngle } from '../model/geometry'
 import { getHouse } from '../model/house'
 import { snap, type Placed } from '../model/placement'
-import { emptyDesign, sanitize, uid } from './design'
+import { emptyDesign, uid } from './design'
 import { exampleDesign, sketchDesign } from './seed'
-import { withSetup, type Setup } from './setups'
+import type { useWalker } from './walker'
+import type { Setup } from './setups'
+import { apartment, capture, replaceRoom, readApartment, sync, type Variant } from './layouts'
+export type { Variant } from './layouts'
 
 export type View = 'plan' | 'split' | '3d' | 'walk'
 export type Panel = 'setups' | 'catalog' | 'finishes' | 'dims' | null
-export interface Variant { id: string; name: string; design: Design; updated: number }
+
 
 interface State {
   variants: Variant[]
   activeId: string
   /** A design opened from a link, shown read-only until it is saved. */
-  incoming: { name: string; design: Design } | null
+  incoming: { name: string; design: Design; room?: RoomId } | null
+  preview: {
+    design: Design; setup: Setup; keepOwned: boolean
+    origin: { room: RoomId | null; pose: ReturnType<typeof useWalker.getState>; fly: boolean }
+  } | null
+  saving: 'saved' | 'pending' | 'error'
   past: Design[]
   future: Design[]
   selected: string | null
@@ -43,26 +51,25 @@ interface State {
   toast: { text: string; key: number } | null
 }
 
-const KEY = 'titan-studio.v2', SEED = 3
+const KEY = 'titan-studio.v3', SEED = 3
+let unreadable = false
 function restore(): Pick<State, 'variants' | 'activeId'> {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    const variants: Variant[] = (raw?.variants ?? []).map((v: Variant) => ({
-      id: String(v.id), name: String(v.name).slice(0, 60), updated: Number(v.updated) || 0, design: sanitize(v.design),
-    }))
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem('titan-studio.v2') ?? 'null')
+    const variants: Variant[] = (raw?.variants ?? []).map(readApartment)
     // The example was rebuilt from the room setups: people who already have variants get it next to theirs.
-    if (variants.length && raw.seed !== SEED && !variants.some((v) => v.id === 'japandi')) variants.push({ id: 'japandi', name: 'Japandi, toată casa', design: { ...exampleDesign(), house: variants[0].design.house }, updated: Date.now() })
+    if (variants.length && raw.seed !== SEED && !variants.some((v) => v.id === 'japandi')) variants.push(apartment('japandi', 'Japandi, toată casa', { ...exampleDesign(), house: variants[0].design.house }))
     if (variants.length) return { variants, activeId: variants.some((v) => v.id === raw.activeId) ? raw.activeId : variants[0].id }
-  } catch { /* unreadable storage: start fresh */ }
+  } catch { unreadable = true }
   const now = Date.now()
   return { activeId: 'exemplu', variants: [
-    { id: 'schita', name: 'Ca pe schiță', design: sketchDesign(), updated: now },
-    { id: 'exemplu', name: 'Exemplu mobilat', design: exampleDesign(), updated: now },
+    apartment('schita', 'Ca pe schiță', sketchDesign(), now),
+    apartment('exemplu', 'Exemplu mobilat', exampleDesign(), now),
   ] }
 }
 
 export const useStore = create<State>(() => ({
-  ...restore(), incoming: null, past: [], future: [], selected: null, room: null,
+  ...restore(), incoming: null, preview: null, saving: 'saved', past: [], future: [], selected: null, room: null,
   view: 'walk', fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
 }))
 const { getState: get, setState: set } = useStore
@@ -70,8 +77,9 @@ const HELP = 'titan-studio.help'
 try { if (localStorage.getItem(HELP) === 'off') set({ help: false }) } catch { /* private mode */ }
 export function showHelp(help: boolean) { set({ help }); try { localStorage.setItem(HELP, help ? 'on' : 'off') } catch { /* private mode */ } }
 
+export const useApartment = () => useStore(s => s.variants.find(v => v.id === s.activeId)!)
 const fallback = emptyDesign()
-export const designOf = (s: State): Design => s.incoming?.design ?? s.variants.find((v) => v.id === s.activeId)?.design ?? fallback
+export const designOf = (s: State): Design => s.preview?.design ?? s.incoming?.design ?? s.variants.find((v) => v.id === s.activeId)?.design ?? fallback
 export const useDesign = () => useStore(designOf)
 export const useHouse = () => useStore((s) => getHouse(designOf(s).house))
 export const useSelected = () => useStore((s) => (s.selected ? designOf(s).items.find((i) => i.id === s.selected) : undefined))
@@ -81,26 +89,56 @@ let timer: ReturnType<typeof setTimeout> | undefined
 function persist() {
   timer = undefined
   const { variants, activeId } = get()
-  try { localStorage.setItem(KEY, JSON.stringify({ variants, activeId, seed: SEED })) }
-  catch { toast('Browserul nu mai are loc pentru salvare. Descarcă variantele ca fișier.') }
+  if (unreadable) {
+    set({ saving: 'error' })
+    toast('Nu am putut citi datele locale. Salvarea este oprită pentru a le proteja.')
+    return
+  }
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ variants, activeId, seed: SEED }))
+    set({ saving: 'saved' })
+  }
+  catch { set({ saving: 'error' }); toast('Salvare eșuată. Verifică spațiul disponibil în browser.') }
 }
 useStore.subscribe((s, p) => {
-  if (s.variants === p.variants && s.activeId === p.activeId) return
-  clearTimeout(timer); timer = setTimeout(persist, 300)
+  if (typeof window === 'undefined' || (s.variants === p.variants && s.activeId === p.activeId)) return
+  clearTimeout(timer)
+  // Commit an explicit save or a configuration switch before reporting success.
+  if (s.activeId !== p.activeId || p.incoming || p.preview) return persist()
+  if (s.saving !== 'pending') set({ saving: 'pending' })
+  timer = setTimeout(persist, 300)
 })
-if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { if (timer) { clearTimeout(timer); persist() } })
 
 let toastKey = 0
 export const toast = (text: string) => set({ toast: { text, key: ++toastKey } })
 
+// The previous v2 key stays intact as a fallback for the original app.
+if (typeof window !== 'undefined') {
+  if (unreadable || !localStorage.getItem(KEY)) persist()
+  window.addEventListener('pagehide', () => {
+    end()
+    if (timer) { clearTimeout(timer); persist() }
+  })
+}
+
 /* ---------- editing ---------- */
 let gesture: Design | null = null
+export function editApartment(fn: (a: Variant) => Variant, reset = false) {
+  set(s => ({
+    variants: s.variants.map(a => a.id === s.activeId ? fn(a) : a),
+    ...(reset && { ...clean, incoming: null }),
+  }))
+}
 function write(next: Design) {
-  set((s) => ({ variants: s.variants.map((v) => (v.id === s.activeId ? { ...v, design: next, updated: Date.now() } : v)) }))
+  editApartment(a => {
+    const changed = { ...a, design: next, updated: Date.now() }
+    return gesture ? changed : sync(changed)
+  })
 }
 function editable() {
+  if (get().preview) { toast('Salvează previzualizarea ca amenajare nouă pentru a o edita.'); return false }
   if (!get().incoming) return true
-  toast('Salvează varianta primită ca să o poți edita.')
+  toast('Salvează copia primită ca să o poți edita.')
   return false
 }
 function change(fn: (d: Design) => Design) {
@@ -114,9 +152,13 @@ function change(fn: (d: Design) => Design) {
 export function begin() { if (editable() && !gesture) { gesture = design(); set({ dragging: true }) } }
 export function end(cancel = false) {
   if (!gesture) return
+  clearTimeout(idle)
   const before = gesture; gesture = null
   if (cancel) write(before)
-  else if (before !== design()) set((s) => ({ past: [...s.past.slice(-79), before], future: [] }))
+  else if (before !== design()) {
+    editApartment(sync)
+    set((s) => ({ past: [...s.past.slice(-79), before], future: [] }))
+  }
   set({ dragging: false })
 }
 let idle: ReturnType<typeof setTimeout> | undefined
@@ -134,13 +176,17 @@ export function redo() {
   set({ past: [...past, design()], future: future.slice(1), selected: future[0].items.some((i) => i.id === selected) ? selected : null }); write(future[0])
 }
 
-export const select = (id: string | null) => { if (get().selected !== id) set({ selected: id }) }
+export const select = (id: string | null) => { if (!get().preview && get().selected !== id) set({ selected: id }) }
 export function addItem(p: Placed): string | null {
   if (!editable()) return null
   const id = uid(); change((d) => ({ ...d, items: [...d.items, { id, ...p }] })); set({ selected: id }); return id
 }
-export const patchItem = (id: string, patch: Partial<Item>) =>
+export function patchItem(id: string, patch: Partial<Item>) {
+  if (design().items.find(i => i.id === id)?.locked && Object.keys(patch).some(k => ['x', 'y', 'z', 'rot', 'w', 'd', 'h'].includes(k))) {
+    toast('Deblochează poziția din Detalii.'); return
+  }
   change((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }))
+}
 /** Moves an item under the pointer, snapping to walls and neighbours. */
 export function moveItem(id: string, x: number, y: number, reach: number) {
   const d = design(), item = d.items.find((i) => i.id === id); if (!item) return
@@ -152,10 +198,15 @@ export const rotateItem = (id: string, by: number) => {
 }
 /** Turns an item to an angle that comes from a drag. */
 export const turnItem = (id: string, deg: number, fine: boolean) => patchItem(id, { rot: snapAngle(deg, fine) })
-export function removeItem(id: string) { change((d) => ({ ...d, items: d.items.filter((i) => i.id !== id) })); if (get().selected === id && !get().incoming) set({ selected: null }) }
+export function removeItem(id: string) {
+  if (design().items.find(i => i.id === id)?.locked) return toast('Deblochează poziția din Detalii.')
+  if (!editable()) return
+  change((d) => ({ ...d, items: d.items.filter((i) => i.id !== id) }))
+  if (get().selected === id) select(null)
+}
 export function duplicateItem(id: string) {
   const i = design().items.find((x) => x.id === id); if (!i) return
-  const { id: _, ...rest } = i; addItem({ ...rest, x: i.x + 150, y: i.y + 150 })
+  const { id: _, ...rest } = i; addItem({ ...rest, locked: false, x: i.x + 150, y: i.y + 150 })
 }
 export const setFinish = (room: RoomId, patch: Partial<Finish>) =>
   change((d) => ({ ...d, finishes: { ...d.finishes, [room]: { ...d.finishes[room], ...patch } } }))
@@ -167,24 +218,37 @@ export function paint(room: RoomId, surface: Surface, id: string | null) {
   if (id) sides[surface] = id; else delete sides[surface]
   setFinish(room, { sides: Object.keys(sides).length ? sides : undefined })
 }
-/** Rearranges one room as a single undo step. */
-export const applySetup = (s: Setup) => { end(); change((d) => withSetup(d, s)); if (!get().incoming) set({ selected: null }) }
 /** Measured dimensions describe the real apartment, so they apply to every saved variant. */
 export function setDimension(key: keyof Overrides, mm: number | null) {
+  end()
   if (!editable()) return
   const apply = (h: Overrides): Overrides => { const n = { ...h }; if (mm === null) delete n[key]; else n[key] = mm; return n }
-  set((s) => ({ past: [], future: [], variants: s.variants.map((v) => ({ ...v, design: { ...v.design, house: apply(v.design.house) } })) }))
+  set((s) => ({ past: [], future: [], variants: s.variants.map((v) => sync({ ...v, design: { ...v.design, house: apply(v.design.house) } })) }))
 }
 
 /* ---------- variants ---------- */
-const clean = { past: [], future: [], selected: null }
+const clean = { preview: null, past: [], future: [], selected: null }
 export const openVariant = (id: string) => { end(); set({ activeId: id, incoming: null, ...clean }) }
 export function createVariant(name: string, from: Design) {
-  end(); const id = uid(); set((s) => ({ variants: [...s.variants, { id, name: name.trim().slice(0, 60) || 'Variantă nouă', design: from, updated: Date.now() }], activeId: id, incoming: null, ...clean })); return id
+  end()
+  const id = uid(), a = apartment(id, name.trim().slice(0, 60) || 'Configurație nouă', from)
+  const base = get().variants.find(v => v.design === from)
+  if (base) a.layouts = a.layouts.map(l => ({ ...l, name: base.layouts.find(x => x.active && x.room === l.room)!.name }))
+  set(s => ({ variants: [...s.variants, a], activeId: id, incoming: null, ...clean }))
+  return id
 }
 export const renameVariant = (id: string, name: string) => set((s) => ({ variants: s.variants.map((v) => (v.id === id ? { ...v, name: name.trim().slice(0, 60) || v.name } : v)) }))
 export function deleteVariant(id: string) {
+  end()
   set((s) => { const rest = s.variants.filter((v) => v.id !== id); return rest.length ? { variants: rest, activeId: s.activeId === id ? rest[0].id : s.activeId, ...clean } : s })
 }
 export const blankDesign = (): Design => ({ ...emptyDesign(), house: design().house })
-export const receive = (incoming: State['incoming']) => { end(); set({ incoming, ...clean }) }
+export function receive(incoming: State['incoming']) {
+  end()
+  if (incoming?.room) {
+    const room = incoming.room, base = get().variants.find(v => v.id === get().activeId)!
+    const data = capture(incoming.design, room)
+    incoming = { ...incoming, design: replaceRoom(base.design, room, data) }
+  }
+  set({ incoming, ...clean })
+}

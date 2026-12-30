@@ -1,6 +1,6 @@
 # Titan Studio
 
-Planul apartamentului în 2D, 3D și tur virtual, cu editor de mobilier și variante partajabile prin link.
+Planul apartamentului în 2D, 3D și tur virtual, cu editor de mobilier și amenajări pe camere.
 
 ```sh
 npm ci
@@ -20,7 +20,7 @@ Folosește Node.js 24. Pe un calculator nou, clonează proiectul cu `git clone h
 
 [Aplicația](https://aethere92.github.io/titan-studio/) se publică la fiecare push pe `main`. [GitHub Actions](https://github.com/aethere92/titan-studio/actions/workflows/pages.yml) rulează testele, verifică TypeScript și generează pachetul cu `npm run build:pages`. Numai fișierul criptat din `private/pages-build/` ajunge pe Pages. Compilarea obișnuită din `dist/` rămâne pentru dezvoltare, fără parolă.
 
-Pentru schimbarea parolei actualizează secretul [STUDIO_PASSWORD](https://github.com/aethere92/titan-studio/settings/secrets/actions) cu minimum 16 caractere și pornește din nou workflow-ul pe main. Nu pune parola în cod. Pentru a testa publicarea local poți folosi o parolă de test în `private/password.txt`, apoi `npm run build:pages` și `npm run test:pages` cu Microsoft Edge. Aceste teste nu cer un server. Pentru testele de rotire și de adaptare la zona vizibilă pe mobil, instalează și WebKit cu `npx playwright-core install webkit`, apoi rulează `npm run test:viewport` pe același pachet.
+Pentru schimbarea parolei actualizează secretul [STUDIO_PASSWORD](https://github.com/aethere92/titan-studio/settings/secrets/actions) cu minimum 16 caractere și pornește din nou workflow-ul pe main. Nu pune parola în cod. Pentru a testa publicarea local poți folosi o parolă de test în `private/password.txt`, apoi `npm run build:pages` și `npm run test:pages` cu Microsoft Edge. Aceste teste nu cer un server. Pentru testele de rotire și de adaptare la zona vizibilă pe mobil, instalează și WebKit cu `npx playwright-core install webkit`, apoi rulează `npm run test:viewport` pe același pachet. Cu `npm run test:layouts` verifici migrarea datelor, previzualizarea, salvarea, istoricul și partajarea unei camere în Edge și WebKit.
 
 Repo-ul este public. Oricine poate vedea sursele, planul și resursele și poate rula aplicația local. Parola protejează pagina publicată și variantele trimise prin link de pe site. Schimbarea ei face linkurile criptate anterioare incompatibile cu noua publicare. Exporturile JSON și datele din browser sunt necriptate.
 
@@ -34,8 +34,17 @@ Repo-ul este public. Oricine poate vedea sursele, planul și resursele și poate
 - `src/state/setups.ts`: amenajările pe camere (poziții în mm). Testele verifică pentru fiecare că încape, nu blochează uși și se poate circula.
 - `src/plan` (SVG), `src/scene` (Three.js), `src/ui` (React și Radix).
 
-## Variante
+## Configurații și amenajări
 
-Variantele se salvează în browser, separat pe fiecare dispozitiv și origine. Pentru transfer, alege „Descarcă fișier” și „Deschide fișier” din meniul variantei. „Trimite” creează un link cu o copie a variantei în partea de după `#`. În versiunea publicată, destinatarul are nevoie de parola studioului. Linkurile generate în dezvoltare sunt necriptate.
+În meniul din stânga sus, fiecare configurație reprezintă un apartament complet. „Copiază apartamentul actual” creează o configurație independentă din camerele active. Cotele apartamentului rămân comune.
+
+În **Amenajări**, alege camera. „Amenajare nouă” pornește de la camera activă, de la o cameră goală sau de la camera unei alte configurații. Obiectele și finisajele se salvează în amenajarea activă a camerei. Baia include degajamentul. Poziția centrului piesei stabilește camera de care aparține.
+
+- **Inspirație** deschide o previzualizare temporară. „Revino” sau Esc o închide. „Salvează ca nouă” păstrează o copie editabilă.
+- În **Detalii**, bifează „Dețin piesa” pentru a putea păstra obiectul la previzualizare. „Blochează poziția” împiedică mutarea, rotirea, redimensionarea și ștergerea. Șabloanele păstrează piesele blocate.
+- Meniul fiecărei amenajări permite duplicarea, redenumirea, marcarea ca favorită, partajarea, ștergerea și accesul la istoric. Se păstrează până la 12 versiuni automate anterioare pe amenajare, grupate la intervale de un minut. Punctele de revenire denumite se păstrează separat.
+- „Trimite camera” include doar obiectele și finisajele camerei selectate, împreună cu planul. „Trimite” și „Descarcă fișier” includ configurația activă a întregului apartament. Istoricul și amenajările inactive rămân în browser. Linkurile locale sunt necriptate.
+
+Datele sunt locale fiecărui browser și fiecărei origini. Aplicația citește variantele Opus din `titan-studio.v2` la prima pornire și scrie separat în `titan-studio.v3`. Cheia veche rămâne intactă. Pentru transfer între GitHub Pages și localhost, folosește „Descarcă fișier”, apoi „Deschide fișier” și „Salvează la mine”.
 
 Aplicația de pe [design-vechi](https://github.com/aethere92/titan-studio/tree/design-vechi) folosește un alt format de date. Versiunea Opus păstrează salvările vechi în browser fără a le importa. Linkurile vechi de forma `#proiect=` și exporturile vechi se deschid cu aplicația de pe acea ramură.

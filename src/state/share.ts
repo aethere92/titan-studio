@@ -1,28 +1,29 @@
 import { productById } from '../catalog/products'
 import { defaultFinishes } from '../model/finishes'
-import type { Design } from '../model/types'
+import { rooms } from './layouts'
+import type { Design, RoomId } from '../model/types'
 import { sanitize } from './design'
 
 const PREFIX = '#plan='
 const MAX_LINK = 60_000, MAX_RAW = 400_000
 
 /** Only what differs from the defaults goes in the link, as positional arrays. */
-export function pack(name: string, d: Design) {
+export function pack(name: string, d: Design, room?: RoomId) {
   const base = defaultFinishes()
   return {
-    v: 1, n: name, h: d.house,
+    v: 1, room, n: name, h: d.house,
     i: d.items.map((i) => {
       const p = productById(i.product), same = p && p.w === i.w && p.d === i.d && p.h === i.h
-      return [i.product, i.x, i.y, i.rot, i.z, i.color ?? 0, ...(same ? [] : [i.w, i.d, i.h])]
+      return [i.product, i.x, i.y, i.rot, i.z, i.color ?? 0, ...(same && !i.owned && !i.locked ? [] : [i.w, i.d, i.h]), ...(i.owned || i.locked ? [!!i.owned, !!i.locked] : [])]
     }),
     f: Object.fromEntries(Object.entries(d.finishes).filter(([k, f]) => JSON.stringify(f) !== JSON.stringify(base[k as keyof typeof base]))),
   }
 }
-export function unpack(raw: unknown): { name: string; design: Design } {
-  const o = raw as { v?: unknown; n?: unknown; h?: unknown; i?: unknown; f?: unknown }
+export function unpack(raw: unknown): { name: string; design: Design; room?: RoomId } {
+  const o = raw as { room?: RoomId; v?: unknown; n?: unknown; h?: unknown; i?: unknown; f?: unknown }
   if (!o || typeof o !== 'object' || o.v !== 1) throw new Error('Versiune necunoscută')
-  const items = (Array.isArray(o.i) ? o.i : []).filter(Array.isArray).map(([product, x, y, rot, z, color, w, d, h]) => ({ product, x, y, rot, z, color, w, d, h }))
-  return { name: String(o.n ?? '').slice(0, 60) || 'Variantă primită', design: sanitize({ house: o.h, items, finishes: o.f }) }
+  const items = (Array.isArray(o.i) ? o.i : []).filter(Array.isArray).map(([product, x, y, rot, z, color, w, d, h, owned, locked]) => ({ product, x, y, rot, z, color, w, d, h, owned, locked }))
+  return { ...(o.room && rooms.includes(o.room) && { room: o.room }), name: String(o.n ?? '').slice(0, 60) || 'Configurație primită', design: sanitize({ house: o.h, items, finishes: o.f }) }
 }
 
 const b64 = (b: Uint8Array) => { let s = ''; for (const v of b) s += String.fromCharCode(v); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '') }
@@ -33,8 +34,8 @@ declare const __TITAN_LINK_KEY__: string
 export const protectedLinks = typeof __TITAN_LINK_KEY__ !== 'undefined'
 const linkKey = () => crypto.subtle.importKey('raw', unb64(__TITAN_LINK_KEY__), 'AES-GCM', false, ['encrypt', 'decrypt'])
 
-export async function encode(name: string, d: Design) {
-  const stream = new Blob([JSON.stringify(pack(name, d))]).stream().pipeThrough(new CompressionStream('deflate-raw'))
+export async function encode(name: string, d: Design, room?: RoomId) {
+  const stream = new Blob([JSON.stringify(pack(name, d, room))]).stream().pipeThrough(new CompressionStream('deflate-raw'))
   const bytes = await new Response(stream).arrayBuffer()
   if (!protectedLinks) return b64(new Uint8Array(bytes))
   const iv = crypto.getRandomValues(new Uint8Array(12))
@@ -59,5 +60,5 @@ export async function decode(code: string) {
   }
   return unpack(JSON.parse(await new Blob(chunks).text()))
 }
-export const makeLink = async (name: string, d: Design) => location.origin + location.pathname + PREFIX + (await encode(name, d))
+export const makeLink = async (name: string, d: Design, room?: RoomId) => location.origin + location.pathname + PREFIX + (await encode(name, d, room))
 export const linkCode = (hash: string) => (hash.startsWith(PREFIX) ? hash.slice(PREFIX.length) : null)

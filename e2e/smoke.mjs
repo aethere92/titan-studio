@@ -39,7 +39,7 @@ const plan = async (p) => { await p.getByRole('radio', { name: 'Plan', exact: tr
 const step = async (name, fn) => { await fn(); console.log('✓', name) }
 const view = (p, t) => p.getByRole('radio', { name: t, exact: true }).click()
 const variant = async (p, re) => { await p.locator('header button').first().click(); await p.getByRole('menuitemradio', { name: re }).click() }
-const saved = (p) => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('titan-studio.v2')); return s.variants.find((v) => v.id === s.activeId) })
+const saved = (p) => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('titan-studio.v3')); return s.variants.find((v) => v.id === s.activeId) })
 const field = (p, n) => p.getByRole('textbox', { name: n, exact: true })
 const centre = async (l) => { const r = await l.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2] }
 
@@ -126,12 +126,12 @@ await step('schimbarea vederii cu mouse-ul păstrează săgețile pentru selecț
 })
 let link
 await step('link de partajare', async () => {
-  await p.getByRole('button', { name: 'Trimite varianta' }).click(); link = await p.getByRole('textbox', { name: 'Linkul variantei' }).inputValue(); console.log('  lungime link:', link.length)
+  await p.getByRole('button', { name: 'Trimite configurația' }).click(); link = await p.getByRole('textbox', { name: 'Linkul configurației' }).inputValue(); console.log('  lungime link:', link.length)
   assert.ok(link.includes(pages ? '#plan=v2.' : '#plan=')); await p.keyboard.press('Escape')
 })
 await step('cealaltă persoană vede, salvează și editează', async () => {
   const q = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, link)
-  await q.getByRole('button', { name: 'Salvează la mine' }).click(); await q.waitForTimeout(500)
+  await q.getByRole('button', { name: 'Salvează la mine' }).click()
   const strip = (v) => v.design.items.map(({ id, ...i }) => i)
   assert.deepEqual(strip(await saved(q)), strip(await saved(p)))
   await q.reload(); await unlock(q); await plan(q); assert.equal((await saved(q)).name, 'Exemplu mobilat'); await q.context().close()
@@ -142,7 +142,7 @@ await step('cotă măsurată + ușă de balcon', async () => {
     await field(p, label).fill(text)
     await p.keyboard.press('Enter')
     await p.waitForFunction(({ key, mm }) => {
-      const s = JSON.parse(localStorage.getItem('titan-studio.v2'))
+      const s = JSON.parse(localStorage.getItem('titan-studio.v3'))
       return s.variants.find(v => v.id === s.activeId).design.house[key] === mm
     }, { key, mm }, { timeout: 5000 })
   }
@@ -201,10 +201,17 @@ await step('zbor liber: prin pereți, în sus, apoi înapoi pe podea', async () 
   await p.getByRole('button', { name: 'Zbor' }).click(); const a = await tour(); await p.keyboard.down('w'); await p.waitForTimeout(3000); await p.keyboard.up('w'); await p.keyboard.down('e'); await p.waitForTimeout(700); await p.keyboard.up('e'); const z = await tour()
   assert.ok(Math.hypot(z.x - a.x, z.y - a.y) > 3000 && z.z > a.z, 'a zburat'); await p.keyboard.press('g'); await p.waitForTimeout(200); assert.equal((await tour()).z, 1600); assert.ok(await p.locator('main button').first().innerText().then((t) => !/Alege/.test(t)), 'a aterizat într-o cameră')
 })
-await step('o amenajare schimbă camera dintr-un click și se anulează la fel', async () => {
-  const items = async () => { await p.waitForTimeout(500); return (await saved(p)).design.items.map((i) => i.product + i.x).join() }, before = await items()
-  await p.getByRole('button', { name: 'Amenajări' }).click(); await p.getByRole('group', { name: 'Camera' }).getByRole('button', { name: 'Camera de zi' }).click(); await p.locator('[data-setup=l-cinema]').click(); const now = await items(); assert.ok(now.includes('m-friheten-r')); assert.equal(await p.locator('[data-setup=l-cinema]').getAttribute('aria-pressed'), 'true')
-  await p.getByRole('button', { name: /Anulează/ }).click(); assert.equal(await items(), before); await p.getByRole('button', { name: 'Amenajări' }).click()
+await step('șabloanele sunt temporare până la salvarea explicită', async () => {
+  const before = await saved(p)
+  await p.getByRole('button', { name: 'Amenajări' }).click()
+  await p.getByRole('combobox', { name: 'Camera' }).selectOption('living')
+  await p.locator('[data-setup=l-cinema]').click()
+  await p.getByRole('region', { name: 'Previzualizare' }).waitFor()
+  assert.equal(await p.locator('[data-setup=l-cinema]').getAttribute('aria-pressed'), 'true')
+  await p.getByRole('button', { name: 'Revino', exact: true }).click()
+  await p.waitForTimeout(500)
+  assert.deepEqual(await saved(p), before)
+  await p.getByRole('button', { name: 'Amenajări' }).click()
 })
 await step('ușile se arată la cerere', async () => {
   const b = p.getByRole('button', { name: 'Uși', exact: true }); assert.equal(await b.getAttribute('aria-pressed'), 'false'); await b.click(); assert.equal(await b.getAttribute('aria-pressed'), 'true'); await b.click()

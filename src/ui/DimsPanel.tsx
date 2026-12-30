@@ -52,7 +52,7 @@ export function DimsPanel() {
           )
         })}
         {wrong.length > 0 && <div className={s.bad}><TriangleAlert /><div><b>Valorile schimbate nu se mai leagă cu restul schiței</b><ul>{wrong.map((c) => <li key={c.label}>{c.label}: {cm(c.actual)} acum, {cm(c.expected)} pe schiță</li>)}</ul></div></div>}
-        <p className={s.note}>Dimensiunile sunt aceleași în toate variantele. Mobila rămâne unde ai pus-o.</p>
+        <p className={s.note}>Dimensiunile sunt aceleași în toate configurațiile. Mobila rămâne unde ai pus-o.</p>
       </div>
       <Dialog wide open={sketch} onClose={() => setSketch(false)} title="Schița originală"><img className={s.sketch} src={schita} alt="Schița cotată a apartamentului" /></Dialog>
     </>

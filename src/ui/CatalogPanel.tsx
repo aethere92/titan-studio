@@ -17,7 +17,8 @@ const plain = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 const index = new Map(products.map((p) => [p.id, plain([p.name, p.type, p.brand, p.cat, cm(p.w), cm(p.d)].join(' '))]))
 
 function place(p: Product) {
-  const st = useStore.getState(); if (st.incoming) return void toast('Salvează varianta primită ca să o poți edita.')
+  const st = useStore.getState(); if (st.preview) return void toast('Salvează întâi amenajarea nouă.')
+  if (st.incoming) return void toast('Salvează copia primită ca să o poți edita.')
   const d = design(), h = getHouse(d.house), room = roomById(h, st.room ?? homeRoom[p.cat] ?? 'living'), at = autoPlace(p, room, h, d.items)
   addItem(at ?? { ...newItem(p), x: room.x + room.w / 2, y: room.y + room.d / 2 })
   toast(at ? `${p.name} · adăugat în ${room.name}` : `${p.name} nu are loc liber în ${room.name}. L-am pus în centru.`)

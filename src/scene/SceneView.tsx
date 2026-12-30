@@ -91,7 +91,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
      The grabbed point stays under the pointer, on a plane at the height where it was grabbed. */
   const grab = useCallback((e: ThreeEvent<PointerEvent>, item: Item) => {
     const native = e.nativeEvent
-    if (e.button !== 0 || native.shiftKey || useStore.getState().selected !== item.id || useStore.getState().incoming) return
+    if (e.button !== 0 || native.shiftKey || useStore.getState().selected !== item.id || item.locked || useStore.getState().preview || useStore.getState().incoming) return
     e.stopPropagation()
     const h = e.point.y, start = { x: native.clientX, y: native.clientY }, p = ground(start.x, start.y, h)
     if (!p) return
