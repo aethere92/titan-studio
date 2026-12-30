@@ -33,7 +33,6 @@ export interface House {
   rooms: Room[]
   walls: Wall[]
   solids: Solid[]
-  railing: Rect
   bounds: Rect
   ceiling: number
 }

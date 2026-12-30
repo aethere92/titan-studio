@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { productById } from '../catalog/products'
+import { equipment, productById } from '../catalog/products'
 import type { Item } from '../model/types'
 import { bedCover, draws, Kit } from './detail'
 import { materials } from './materials'
@@ -15,8 +15,15 @@ export function itemPieces(i: Pick<Item, 'product' | 'w' | 'd' | 'h' | 'color'> 
   const seed = mark(p.id) + (varied.has(p.kind) && i.x !== undefined ? 1 + (mark(i.id ?? '') % 6) : 0), key = [p.id, i.w, i.d, i.h, i.color, loaded, seed].join('|')
   let out = cache.get(key)
   if (!out) {
-    const k = new Kit(i.w, i.d, i.h, seed); (loaded ? bedCover : draws[p.kind])(k, p, i.w, i.d, i.h, i.color ?? p.color)
-    out = [...k.out].filter(([, b]) => !b.empty).map(([skin, b]) => ({ geometry: b.build(), material: materials[skin], shadow: !['glass', 'led', 'screen'].includes(skin) && i.h > 40 }))
+    const size = equipment.includes(p) ? p : i
+    const k = new Kit(size.w, size.d, size.h, seed)
+    const draw = loaded ? bedCover : draws[p.kind]
+    draw(k, p, size.w, size.d, size.h, i.color ?? p.color)
+    out = [...k.out].filter(([, b]) => !b.empty).map(([skin, b]) => {
+      const geometry = b.build()
+      if (size !== i) geometry.scale(i.w / size.w, i.h / size.h, i.d / size.d)
+      return { geometry, material: materials[skin], shadow: !['glass', 'led', 'screen'].includes(skin) && i.h > 40 }
+    })
     if (cache.size > 250) cache.clear()
     cache.set(key, out)
   }

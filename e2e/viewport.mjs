@@ -50,7 +50,7 @@ async function test(browser, mobile) {
       viewport: mobile ? { width: 402, height: 874 } : { width: 1400, height: 840 },
       hasTouch: mobile, isMobile: mobile,
     })
-    await page.route('**/*', route => route.request().url() === url
+    await page.route(/^https?:/, route => route.request().url() === url
       ? route.fulfill({ path: 'private/pages-build/index.html', contentType: 'text/html' })
       : route.abort())
     await page.addInitScript(() => {

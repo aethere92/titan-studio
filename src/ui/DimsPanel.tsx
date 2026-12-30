@@ -16,7 +16,7 @@ const questions: [SketchKey, string][] = [
   ['entryX', 'Hol: cât e din colț până la ușa de intrare?'],
   ['passDoorY', 'Degajament: cât e din colț până la ușa spre camera de zi?'],
   ['balconyDoorW', 'Camera de zi: cât e de lată ușa de balcon?'],
-  ['railH', 'Balcon: cât de înaltă e balustrada?'],
+  ['railH', 'Balcon: cât de înalt este parapetul sub geam?'],
 ]
 const rooms: Record<string, RoomId> = { 'Camera de zi': 'living', Dormitor: 'dormitor', Bucătărie: 'bucatarie', Baie: 'baie', 'Hol și debarale': 'hol', Balcon: 'balcon' }
 const groups = [...new Set(sketchKeys.map((k) => sketchDim(k).group))]

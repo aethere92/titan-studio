@@ -77,9 +77,16 @@ export function buildHouse(overrides: Overrides = {}): House {
     wall('fatada-living', 'exterior', livX, facadeY, p.livingW, p.wallFacade, livOpenings),
     wall('fatada-bucatarie', 'exterior', hallX, kitFacadeY, right - hallX, p.wallFacade,
       [windowAt('f-bucatarie', hallX + p.kitWinL, p.kitWinW)]),
+    // Keep the full clear balcony depth. Four glazed bays sit outside the finished floor.
+    wall('balcon-sud', 'exterior', livX - 30, south, p.balconyW + 30, 70, [{
+      ...windowAt('f-balcon', livX, p.balconyW),
+      sill: Math.max(100, Math.min(p.railH, p.ceiling - 250)), head: p.ceiling - 50,
+    }]),
     wall('balcon-vest', 'panel', livX - 30, balY, 30, p.balconyD),
     // On the other side the balcony ends at the kitchen wall, unless it is measured shorter.
-    ...(p.balconyW < p.livingW - 30 ? [wall('balcon-est', 'panel', livX + p.balconyW, balY, 30, p.balconyD)] : []),
+    ...(p.balconyW < p.livingW
+      ? [wall('balcon-est', 'panel', livX + p.balconyW, balY, Math.min(30, p.livingW - p.balconyW), p.balconyD + 70)]
+      : south + 70 > kitS ? [wall('balcon-est', 'panel', livX + p.balconyW, kitS, 30, south + 70 - kitS)] : []),
   ]
   const shaftY = p.bathD + p.panel
   return {
@@ -92,8 +99,7 @@ export function buildHouse(overrides: Overrides = {}): House {
       { id: 'ghena-baie', kind: 'shaft', x: 0, y: shaftY, w: p.bathW, d: p.bathZoneD - shaftY },
       { id: 'ghena-debara', kind: 'shaft', x: right - 420, y: 0, w: 420, d: 220 },
     ],
-    railing: { x: livX, y: south - 40, w: p.balconyW, d: 40 },
-    bounds: { x: -p.wallLeft, y: -p.wallTop, w: right + p.wallRight + p.wallLeft, d: Math.max(south, kitS) + p.wallTop },
+    bounds: { x: -p.wallLeft, y: -p.wallTop, w: right + p.wallRight + p.wallLeft, d: Math.max(south + 70, kitS) + p.wallTop },
   }
 }
 

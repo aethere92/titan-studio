@@ -59,9 +59,9 @@ export class Kit {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); this.add(g, color, m, x, y, z)
   }
   /** Bent rod through points. */
-  tube(points: V3[], r: number, color: string, m: Skin = 'metal', closed = false) {
+  tube(points: V3[], r: number, color: string, m: Skin = 'metal', closed = false, segments = Math.min(90, points.length * 8)) {
     const p = points.map(([x, y, z]) => new T.Vector3((x - this.w / 2) / 1000, z / 1000, (y - this.d / 2) / 1000))
-    this.add(new T.TubeGeometry(new T.CatmullRomCurve3(p, closed, 'catmullrom', 0.3), Math.min(90, points.length * 8), r / 1000, r > 8 ? 12 : 7, closed), color, m, this.w / 2, this.d / 2, 0)
+    this.add(new T.TubeGeometry(new T.CatmullRomCurve3(p, closed, 'catmullrom', 0.3), segments, r / 1000, r > 8 ? 12 : 7, closed), color, m, this.w / 2, this.d / 2, 0)
   }
   /** Straight round bar between two points, optionally tapered. */
   rod(a: V3, b: V3, r: number, color: string, m: Skin = 'metal', r2 = r) {

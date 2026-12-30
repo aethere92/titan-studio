@@ -9,7 +9,9 @@ export function walkObstacles(house: House, items: Item[]): Poly[] {
   return [
     ...house.walls.flatMap((w) => wallPieces(w, house.ceiling)).filter((b) => b.z0 < 1700).map(rectPoly),
     ...house.walls.flatMap((w) => w.openings.filter((o) => o.id === 'u-intrare').map((o) => rectPoly(openingRect(w, o)))),
-    ...house.solids.map(rectPoly), rectPoly(house.railing),
+    // The sill projects 50 mm into the balcony at waist height.
+    ...house.walls.filter(w => w.id === 'balcon-sud').map(w => rectPoly({ ...w, y: w.y - 50, d: w.d + 50 })),
+    ...house.solids.map(rectPoly),
     ...items.filter((i) => i.z < 1700 && i.z + i.h > 120).flatMap(itemPolys),
   ]
 }

@@ -50,6 +50,15 @@ export class Builder {
     for (let i = 0; i < p.count; i++) { this.pos.push(p.getX(i) + x / 1000, p.getY(i) + y / 1000, p.getZ(i) + z / 1000); this.nor.push(n.getX(i), n.getY(i), n.getZ(i)); this.col.push(this.c.r, this.c.g, this.c.b); this.uv.push(uv.getX(i), uv.getY(i)) }
     if (q !== g) q.dispose(); g.dispose()
   }
+  /** Place a complete subassembly without losing vertex colours or remapping its UVs. */
+  append(other: Builder, transform: T.Matrix4) {
+    const g = other.build().applyMatrix4(transform)
+    for (const [attribute, values] of [['position', this.pos], ['normal', this.nor], ['color', this.col], ['uv', this.uv]] as const) {
+      for (const v of g.getAttribute(attribute).array) values.push(v)
+    }
+    g.dispose()
+  }
+  get vertexCount() { return this.pos.length / 3 }
   get empty() { return !this.pos.length }
   build() {
     const g = new T.BufferGeometry(), set = (n: string, a: number[], k: number) => g.setAttribute(n, new T.Float32BufferAttribute(a, k))

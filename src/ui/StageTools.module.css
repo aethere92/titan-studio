@@ -7,3 +7,28 @@
 }
 @media (max-width: 820px) and (orientation: portrait) { .plan[data-split] { right: 8px; } .scene[data-split] { top: calc(50% + 8px); } }
 @media (max-width: 480px) { .scene[data-walking] button { width: 40px; padding: 0; } .scene[data-walking] button span { display: none; } }
+
+.clock, .light { font-variant-numeric: tabular-nums; }
+.light { z-index: 51; width: min(320px, 100vw - 16px); padding: 14px; background: var(--surface); border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.light div { display: flex; justify-content: space-between; gap: 4px; }
+.light output { color: var(--accent); font-weight: 650; }
+.light input { width: 100%; margin: 4px 0; height: 40px; accent-color: var(--accent); cursor: pointer; }
+.light button { display: grid; justify-items: center; gap: 5px; flex: 1; padding: 9px 3px; border-radius: 9px; font-size: 12px; }
+.light button:hover { background: var(--hover); }
+.light button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+@container (max-width: 940px) {
+  .scene[data-split] button, .left .clock { width: 40px; padding: 0; }
+  .scene[data-split] button span, .left .clock span { display: none; }
+}
+@container (max-width: 620px) {
+  .scene button { width: 40px; padding: 0; }
+  .scene button span { display: none; }
+  .left > button:first-child { padding: 0 7px; gap: 4px; max-width: max(42px, 100cqw - 252px); }
+  .left > button:first-child span { overflow: hidden; text-overflow: ellipsis; }
+  .left > button:first-child svg:first-child { display: none; }
+}
+@container (max-width: 360px) {
+  .left > button:first-child span { display: none; }
+  .left > button:first-child { padding: 0 2px; gap: 0; }
+  .left > button:first-child svg:first-child { display: block; }
+}

@@ -5,6 +5,7 @@ export type Kind =
   | 'rug' | 'roundrug' | 'lamp' | 'pendant' | 'plant' | 'tv' | 'monitor' | 'mirror' | 'picture'
   | 'fridge' | 'stove' | 'kitchen' | 'kitchensink' | 'upper' | 'hood' | 'washer' | 'tub' | 'shower' | 'wc' | 'basin' | 'vase' | 'block'
   | 'liftdesk' | 'screen' | 'mount' | 'slats' | 'panel' | 'lantern' | 'curtain' | 'canvas' | 'collect' | 'oven' | 'espresso' | 'wchung' | 'vanity' | 'glasspane' | 'walkin' | 'hooks' | 'roundmirror' | 'still' | 'speaker' | 'telescope'
+  | 'dobson' | 'swing' | 'guitars' | 'vinyl' | 'cdplayer' | 'ps5' | 'grinder' | 'anna' | 'microwave' | 'dualFryer' | 'printer3d'
 export type Category =
   | 'Canapele' | 'Paturi' | 'Depozitare' | 'Mese' | 'Scaune' | 'Bucătărie' | 'Baie' | 'Electronice' | 'Decor'
 export const categories: Category[] = ['Canapele', 'Paturi', 'Depozitare', 'Mese', 'Scaune', 'Bucătărie', 'Baie', 'Electronice', 'Decor']
@@ -16,6 +17,7 @@ export interface Product {
   z?: number
   color: string
   brand?: string; url?: string
+  note?: string
   seat?: number; seats?: number; arm?: number; leg?: number
   drawers?: number; doors?: number; shelves?: number
   short?: number; chaise?: number; left?: boolean
@@ -173,9 +175,24 @@ const branded: Product[] = (retail as Raw[]).map((r) => {
     short: mm(r.short), left: r.left, slide: !!r.slide, mirror: !!r.mirror, bed: !!r.bed,
   }
 })
+/** These drawings have their own millimetre coordinates. Keep the rack and chair resizable. */
+export const equipment: Product[] = [
+  { id: 'samsung-ms23', name: 'Cuptor cu microunde MS23K3513AK', kind: 'microwave', cat: 'Bucătărie', type: 'Microunde 23 L', brand: 'Samsung', w: 489, d: 374, h: 275, z: 900, color: '#222328', url: 'https://www.samsung.com/ro/microwave-ovens/solo/mwo-ms23k3513akol/' },
+  { id: 'masterpro-dual', name: 'Air fryer dublu', kind: 'dualFryer', cat: 'Bucătărie', type: 'Friteuză cu aer cald două coșuri', brand: 'MasterPRO', w: 384, d: 374, h: 308, z: 900, color: '#202125', note: 'Dimensiuni estimate pentru varianta cu două coșuri. Verifică și locul pentru scoaterea sertarelor.' },
+  { id: 'bambu-a1', name: 'Imprimantă 3D A1', kind: 'printer3d', cat: 'Electronice', type: 'Printer Bambu Lab A1', brand: 'Bambu Lab', w: 385, d: 410, h: 430, z: 750, color: '#d8d9d9', note: 'Gabarit static, fără AMS Lite. Lasă loc pentru cursa patului de imprimare, cablul din spate și bobină.' },
+
+  { id: 'skywatcher-200p', name: 'SkyWatcher Classic 200P', kind: 'dobson', cat: 'Decor', type: 'Telescop Dobson', brand: 'Sky-Watcher', note: 'Baza și înălțimea totală sunt estimate cu tubul vertical.', w: 520, d: 520, h: 1250, color: palette.white },
+  { id: 'swing-egg', name: 'Leagăn de curte cu suport', kind: 'swing', cat: 'Scaune', type: 'Fotoliu suspendat ou balcon grădină', w: 1050, d: 1050, h: 2000, color: '#efe0c8' },
+  { id: 'guitars-4', name: 'Stativ cu 4 chitare', kind: 'guitars', cat: 'Decor', type: '3 acustice și 1 electrică', w: 900, d: 510, h: 1120, color: '#92372e' },
+  { id: 'at-lp120', name: 'AT-LP120-USB', kind: 'vinyl', cat: 'Electronice', type: 'Pick-up vinil player platan', brand: 'Audio-Technica', w: 450, d: 352, h: 157, z: 540, color: '#bfc1c2', url: 'https://docs.audio-technica.com/us/p52120_01_at_lp120_usb_om.pdf' },
+  { id: 'sony-xe370', name: 'CD player CDP-XE370', kind: 'cdplayer', cat: 'Electronice', type: 'Audio', brand: 'Sony', w: 430, d: 290, h: 95, z: 540, color: palette.black },
+  { id: 'ps5', name: 'PlayStation 5 · PS5 cu disc', kind: 'ps5', cat: 'Electronice', type: 'Consolă verticală', brand: 'Sony', w: 104, d: 260, h: 390, color: palette.white, url: 'https://blog.playstation.com/2020/11/09/ps5-the-ultimate-faq/' },
+  { id: 'df64', name: 'Râșniță DF64 Gen 2', kind: 'grinder', cat: 'Bucătărie', type: 'Cafea espresso', brand: 'DF64', w: 130, d: 225, h: 300, z: 900, color: palette.black, url: 'https://dfgrinders.com/products/df64-coffee-grinder' },
+  { id: 'lelit-anna', name: 'Espressor Anna PL41TEM', kind: 'anna', cat: 'Bucătărie', type: 'Cafea espresso', brand: 'Lelit', w: 230, d: 380, h: 340, z: 900, color: '#c9cacc', url: 'https://www.lelit.com/product/anna-pl41tem/' },
+]
 /** Appliances the owner already has. */
 const owned: Product[] = [{ id: 'washer-lg', name: 'LG F4DV709S1E', kind: 'washer', cat: 'Baie', type: 'Electrocasnice', w: 600, d: 565, h: 850, color: palette.white, brand: 'LG', url: 'https://www.lg.com/ro/masini-de-spalat/lg-f4dv709s1e' }]
-export const products: Product[] = [...owned, ...modelled, ...generic, ...branded]
+export const products: Product[] = [...owned, ...equipment, ...modelled, ...generic, ...branded]
 const byId = new Map(products.map((p) => [p.id, p]))
 export const productById = (id: string) => byId.get(id)
 export const isFlat = (p: Product) => p.kind === 'rug' || p.kind === 'roundrug'

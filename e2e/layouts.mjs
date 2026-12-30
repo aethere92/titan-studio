@@ -14,7 +14,7 @@ async function test(browser, mobile) {
     const p = await browser.newPage({ viewport: mobile ? { width: 402, height: 735 } : { width: 1350, height: 850 }, hasTouch: mobile, isMobile: mobile })
     const errors = []
     p.on('pageerror', e => errors.push(e.message))
-    await p.route('**/*', route => route.request().url().split('#')[0] === url
+    await p.route(/^https?:/, route => route.request().url().split('#')[0] === url
       ? route.fulfill({ path: 'private/pages-build/index.html', contentType: 'text/html' })
       : route.abort())
     p.setDefaultTimeout(12000)
@@ -56,7 +56,6 @@ async function test(browser, mobile) {
     assert.ok((await check()).layouts.some(l => l.active && l.favorite && l.name === 'Cinema'))
     await p.reload()
     await unlock()
-    await click('Amenajări')
     await p.locator('aside button[aria-pressed=false]').filter({ hasText: 'Acasă' }).first().click()
     await saved()
     const data = await check()

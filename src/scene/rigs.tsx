@@ -7,6 +7,7 @@ import { follow, stepBy, type walkObstacles } from '../model/walk'
 import { useHouse, useStore } from '../state/store'
 import { setFly } from '../state/teleport'
 import { EYE, joystick, lens, useWalker } from '../state/walker'
+import { cameras } from '../state/session'
 import { editingControl } from '../state/keyboard'
 import { wheelKind } from '../state/wheel'
 
@@ -34,13 +35,18 @@ export function OrbitRig() {
   const { camera, gl, invalidate } = useThree(), size = useThree((v) => v.size)
   const house = useHouse(), room = useStore((v) => v.room)
   const controls = useRef<OrbitControls>(null)
+  const resume = useRef(cameras.orbit)
   useEffect(() => {
     const el = gl.domElement, c = new OrbitControls(camera, el)
     controls.current = c
     Object.assign(c, { enableDamping: false, maxPolarAngle: 1.45, minDistance: 2, maxDistance: 45, zoomToCursor: true })
     c.mouseButtons = { LEFT: T.MOUSE.ROTATE, MIDDLE: T.MOUSE.PAN, RIGHT: T.MOUSE.ROTATE }
     c.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN }
-    c.addEventListener('change', () => { lens.azimuth = c.getAzimuthalAngle(); invalidate() })
+    c.addEventListener('change', () => {
+      lens.azimuth = c.getAzimuthalAngle()
+      cameras.orbit = { room: useStore.getState().room, eye: camera.position.toArray(), target: c.target.toArray() }
+      invalidate()
+    })
     // The object handler runs first on the same event, so a held pointer never rotates the camera.
     const guard = (e: PointerEvent) => { c.enabled = held.id !== e.pointerId || e.type === 'pointerup' }
     const off = new T.Vector3(), ball = new T.Spherical()
@@ -62,6 +68,13 @@ export function OrbitRig() {
     const w = r.w / 1000, d = r.d / 1000, t = Math.tan((32 * Math.PI) / 360)
     const dist = Math.max((w * 0.62 + d * 0.3) / (t * aspect), (d * 0.52 + w * 0.12 + 0.7) / (t * k)) * 1.04
     cam.fov = narrow(32, k); cam.rotation.order = 'XYZ'; cam.updateProjectionMatrix()
+    if (resume.current?.room === room) {
+      c.target.fromArray(resume.current.target)
+      cam.position.fromArray(resume.current.eye)
+      resume.current = undefined
+      c.update(); invalidate(); return
+    }
+    resume.current = undefined
     c.target.set((r.x + r.w / 2) / 1000, room ? 0.6 : 0.2, (r.y + r.d / 2) / 1000)
     cam.position.copy(c.target).add(new T.Vector3(0.28, 1.05, 0.72).normalize().multiplyScalar(dist))
     c.update(); invalidate()
@@ -74,7 +87,13 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
   const { camera, gl, invalidate } = useThree(), size = useThree((v) => v.size)
   const keys = useRef(new Set<string>()), mark = useRef<HTMLElement>(null)
   const part = useMemo(() => share(size), [size]), tall = size.width * part < size.height
-  useEffect(() => { (camera as T.PerspectiveCamera).rotation.order = 'YXZ'; lens.fov = tall ? 82 : 68; invalidate() }, [camera, tall, invalidate])
+  const initialFov = useRef(cameras.fov)
+  useEffect(() => {
+    camera.rotation.order = 'YXZ'
+    lens.fov = initialFov.current ?? (tall ? 82 : 68)
+    cameras.fov = undefined
+    invalidate()
+  }, [camera, tall, invalidate])
   useEffect(() => {
     const el = document.createElement('i'); overlay.host?.append(el); mark.current = el
     return () => { el.remove(); hover.at = null }
@@ -109,7 +128,7 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
       if (e.code === 'KeyF' && !e.repeat) { if (document.pointerLockElement) document.exitPointerLock(); else void el.requestPointerLock() ; return }
       if (e.code === 'KeyG' && !e.repeat) return setFly(!useStore.getState().fly)
       if (!/^(Arrow|Key[WASDQE]$|Shift)/.test(e.code)) return
-      if (e.code.startsWith('Arrow') && useStore.getState().selected) return
+      if (e.code.startsWith('Arrow') && useStore.getState().selection.length) return
       e.preventDefault(); keys.current.add(e.code); stop(); invalidate()
     }
     const ku = (e: KeyboardEvent) => { keys.current.delete(e.code) }, wake = () => invalidate(), off = useWalker.subscribe(wake), leave = () => { hover.at = null; invalidate() }

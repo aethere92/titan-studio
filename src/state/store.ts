@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import type { Design, Finish, Item, Overrides, RoomId, Side, Surface } from '../model/types'
+import type { Product } from '../catalog/products'
 import { snapAngle } from '../model/geometry'
 import { getHouse } from '../model/house'
-import { snap, type Placed } from '../model/placement'
+import { newItem, snap, type Placed } from '../model/placement'
 import { emptyDesign, uid } from './design'
 import { exampleDesign, sketchDesign } from './seed'
 import type { useWalker } from './walker'
@@ -26,12 +27,16 @@ interface State {
   saving: 'saved' | 'pending' | 'error'
   past: Design[]
   future: Design[]
-  selected: string | null
+  selection: string[]
+  multi: boolean
+  replacing: boolean
+  details: boolean | null
   room: RoomId | null
   view: View
   /** Camera used by the 3D pane in split view. */
   splitWalk: boolean
   panel: Panel
+  minutes: number
   walls: 'auto' | 'low' | 'high'
   /** Door leaves in 3D and in the tour. Hidden they leave the openings free. */
   showDoors: boolean
@@ -69,8 +74,8 @@ function restore(): Pick<State, 'variants' | 'activeId'> {
 }
 
 export const useStore = create<State>(() => ({
-  ...restore(), incoming: null, preview: null, saving: 'saved', past: [], future: [], selected: null, room: null,
-  view: 'walk', fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
+  ...restore(), incoming: null, preview: null, saving: 'saved', past: [], future: [], selection: [], multi: false, replacing: false, details: null, room: null,
+  view: 'walk', minutes: 600, fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
 }))
 const { getState: get, setState: set } = useStore
 const HELP = 'titan-studio.help'
@@ -82,7 +87,7 @@ const fallback = emptyDesign()
 export const designOf = (s: State): Design => s.preview?.design ?? s.incoming?.design ?? s.variants.find((v) => v.id === s.activeId)?.design ?? fallback
 export const useDesign = () => useStore(designOf)
 export const useHouse = () => useStore((s) => getHouse(designOf(s).house))
-export const useSelected = () => useStore((s) => (s.selected ? designOf(s).items.find((i) => i.id === s.selected) : undefined))
+export const useSelected = () => useStore((s) => (s.selection.length ? designOf(s).items.find((i) => i.id === s.selection[0]) : undefined))
 export const design = () => designOf(get())
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -166,20 +171,52 @@ let idle: ReturnType<typeof setTimeout> | undefined
 export function nudge(fn: () => void) { clearTimeout(idle); begin(); fn(); idle = setTimeout(() => end(), 450) }
 export function undo() {
   end()
-  const { past, future, selected } = get(); if (!past.length || !editable()) return
+  const { past, future } = get(); if (!past.length || !editable()) return
   const prev = past[past.length - 1]
-  set({ past: past.slice(0, -1), future: [design(), ...future], selected: prev.items.some((i) => i.id === selected) ? selected : null }); write(prev)
+  set({ past: past.slice(0, -1), future: [design(), ...future], ...validSelection(prev) }); write(prev)
 }
 export function redo() {
   end()
-  const { past, future, selected } = get(); if (!future.length || !editable()) return
-  set({ past: [...past, design()], future: future.slice(1), selected: future[0].items.some((i) => i.id === selected) ? selected : null }); write(future[0])
+  const { past, future } = get(); if (!future.length || !editable()) return
+  set({ past: [...past, design()], future: future.slice(1), ...validSelection(future[0]) }); write(future[0])
 }
 
-export const select = (id: string | null) => { if (!get().preview && get().selected !== id) set({ selected: id }) }
+function validSelection(d: Design) {
+  const selection = get().selection.filter(id => d.items.some(i => i.id === id))
+  return { selection, multi: get().multi && !!selection.length, replacing: false }
+}
+
+export function select(id: string | null) {
+  if (get().preview) return
+  set({ selection: id ? [id] : [], multi: false, replacing: false, details: null })
+}
+export const additive = (e: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>) => e.shiftKey || e.ctrlKey || e.metaKey
+export function pickItem(id: string, extend = false) {
+  const { preview, selection, multi, incoming } = get()
+  if (preview || incoming) return
+  if (!extend && !multi) {
+    if (!selection.includes(id)) select(id)
+    return
+  }
+  end()
+  const next = selection.includes(id) ? selection.filter(k => k !== id) : [...selection, id]
+  set({ selection: next, multi: multi && !!next.length, replacing: false })
+}
+
+export function replaceItem(product: Product) {
+  end()
+  const { selection } = get()
+  const item = design().items.find(i => i.id === selection[0])
+  if (!item || item.locked || selection.length !== 1 || !editable()) return
+  const { id, x, y, z, rot } = item
+  const next = { ...newItem(product), id, x, y, z, rot }
+  change(d => ({ ...d, items: d.items.map(i => i.id === id ? next : i) }))
+  set({ replacing: false })
+}
+
 export function addItem(p: Placed): string | null {
   if (!editable()) return null
-  const id = uid(); change((d) => ({ ...d, items: [...d.items, { id, ...p }] })); set({ selected: id }); return id
+  const id = uid(); change((d) => ({ ...d, items: [...d.items, { id, ...p }] })); select(id); return id
 }
 export function patchItem(id: string, patch: Partial<Item>) {
   if (design().items.find(i => i.id === id)?.locked && Object.keys(patch).some(k => ['x', 'y', 'z', 'rot', 'w', 'd', 'h'].includes(k))) {
@@ -187,11 +224,23 @@ export function patchItem(id: string, patch: Partial<Item>) {
   }
   change((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }))
 }
-/** Moves an item under the pointer, snapping to walls and neighbours. */
+/** Translate the whole selection in one edit. Snapping is calculated only
+ *  for the grabbed item, never against a member of its own group. */
+export function translate(ids: string[], dx: number, dy: number) {
+  if (!ids.length || (!dx && !dy)) return
+  const group = new Set(ids)
+  if (design().items.some(i => group.has(i.id) && i.locked)) return toast('Scoate piesele blocate din selecție sau deblochează-le.')
+  change(d => ({ ...d, items: d.items.map(i => group.has(i.id) ? { ...i, x: i.x + dx, y: i.y + dy } : i) }))
+}
+
 export function moveItem(id: string, x: number, y: number, reach: number) {
-  const d = design(), item = d.items.find((i) => i.id === id); if (!item) return
-  const p = snap({ ...item, x, y }, getHouse(d.house), d.items, id, reach)
-  if (p.x !== item.x || p.y !== item.y) patchItem(id, p)
+  const d = design(), item = d.items.find(i => i.id === id)
+  if (!item) return
+  const { selection } = get()
+  const group = selection.includes(id) ? selection : [id]
+  const others = group.length > 1 ? d.items.filter(i => !group.includes(i.id)) : d.items
+  const p = snap({ ...item, x, y }, getHouse(d.house), others, id, reach)
+  translate(group, p.x - item.x, p.y - item.y)
 }
 export const rotateItem = (id: string, by: number) => {
   const i = design().items.find((x) => x.id === id); if (i) patchItem(id, { rot: (((i.rot + by) % 360) + 360) % 360 })
@@ -202,7 +251,7 @@ export function removeItem(id: string) {
   if (design().items.find(i => i.id === id)?.locked) return toast('Deblochează poziția din Detalii.')
   if (!editable()) return
   change((d) => ({ ...d, items: d.items.filter((i) => i.id !== id) }))
-  if (get().selected === id) select(null)
+  if (get().selection.includes(id)) set(validSelection(design()))
 }
 export function duplicateItem(id: string) {
   const i = design().items.find((x) => x.id === id); if (!i) return
@@ -227,7 +276,7 @@ export function setDimension(key: keyof Overrides, mm: number | null) {
 }
 
 /* ---------- variants ---------- */
-const clean = { preview: null, past: [], future: [], selected: null }
+const clean = { preview: null, past: [], future: [], selection: [], multi: false, replacing: false, details: null }
 export const openVariant = (id: string) => { end(); set({ activeId: id, incoming: null, ...clean }) }
 export function createVariant(name: string, from: Design) {
   end()

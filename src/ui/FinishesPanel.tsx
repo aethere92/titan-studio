@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import herringbone from '../assets/herringbone.webp'
 import oak from '../assets/oak.webp'
 import { sideList, wallNames } from '../model/describe'
-import { floorById, floors, paintById, paints, type Floor } from '../model/finishes'
+import { floorById, floors, formatTile, paintById, paints, type Floor, type FinishSample, type Tile } from '../model/finishes'
 import { openingRect, roomAt } from '../model/house'
 import type { Finish, House, Room, Side } from '../model/types'
 import { paint, useDesign, useHouse, useStore } from '../state/store'
@@ -13,8 +13,39 @@ import s from './Panels.module.css'
 
 const look = (f: Floor): React.CSSProperties => f.pattern === 'herringbone' ? { backgroundImage: `url(${herringbone})`, backgroundSize: '150px' }
   : f.pattern === 'planks' ? { backgroundImage: `linear-gradient(${f.color}, ${f.color}), url(${oak})`, backgroundBlendMode: 'multiply', backgroundSize: 'auto, 130px' }
-  : f.pattern === 'tiles' ? { backgroundColor: f.color, backgroundImage: 'linear-gradient(rgb(0 0 0 / .2) 1px, transparent 1px), linear-gradient(90deg, rgb(0 0 0 / .2) 1px, transparent 1px)', backgroundSize: '22px 22px' }
+  : f.tile ? tileStyle(f.color, f.tile)
   : { backgroundColor: f.color }
+
+function tileStyle(color: string, { width, height, texture }: Tile): React.CSSProperties {
+  const scale = Math.max(0.041, 9 / Math.min(width, height))
+  const grid = 'rgb(55 36 21 / 24%) 1px, transparent 1px'
+  const pattern = {
+    terrazzo: 'radial-gradient(ellipse at 30% 50%, #67472570 1px, transparent 2px), radial-gradient(circle at 70% 30%, #fff8 1px, transparent 2px)',
+    grain: 'repeating-linear-gradient(3deg, #fff2 0, transparent 4px, #4c34220d 6px)',
+    concrete: 'linear-gradient(145deg, #ffffff30, #66564a10)',
+    marble: 'repeating-linear-gradient(147deg, transparent 8px, #82624c40 9px, transparent 12px, transparent 19px)',
+    glaze: 'linear-gradient(110deg, #fff4, transparent 54%, #0001)',
+  }[texture]
+  const size = `${width * scale}px ${height * scale}px`
+  return {
+    backgroundColor: color, backgroundPosition: 'center',
+    backgroundImage: `linear-gradient(${grid}), linear-gradient(90deg, ${grid}), ${pattern}`,
+    backgroundSize: texture === 'terrazzo' ? `${size}, ${size}, 12px 9px, 8px 13px` : size,
+  }
+}
+
+function TileList({ name, samples, value, choose }: { name: string; samples: FinishSample[]; value: string; choose: (id: string) => void }) {
+  return <section className={s.group}><h3>{name}</h3>
+    <div className={s.tileList}>
+      {samples.map(x => x.tile && (
+        <button key={x.id} type="button" aria-pressed={x.id === value} onClick={() => choose(x.id)}>
+          <i style={tileStyle(x.color, x.tile)} />
+          {x.name}<small>{formatTile(x.tile)}</small>
+        </button>
+      ))}
+    </div>
+  </section>
+}
 
 export function FinishesPanel() {
   const house = useHouse(), finishes = useDesign().finishes, focus = useStore((v) => v.room), painted = useStore((v) => v.paintRoom), surface = useStore((v) => v.surface)
@@ -41,16 +72,18 @@ export function FinishesPanel() {
             <p>{side ? 'Un singur perete, marcat și în cameră.' : view === 'plan' ? 'Pentru un singur perete, apasă pe el în desen.' : 'Pentru un singur perete, apasă pe el în desen sau direct în 3D.'}</p>
           </div>
         </div>
-        {surface === 'floor' ? (
-          <section className={s.group}><h3>Podea: {floorById(f.floor).name}</h3>
-            <div className={s.floors}>{floors.map((x) => <button key={x.id} type="button" title={x.name} aria-label={x.name} aria-pressed={f.floor === x.id} style={look(x)} onClick={() => paint(id, 'floor', x.id)} />)}</div>
+        {surface === 'floor' ? <>
+          <section className={s.group}><h3>Podea · {floorById(f.floor).name}</h3>
+            <div className={s.floors}>{floors.filter(x => !x.tile).map(x => <button key={x.id} type="button" title={x.name} aria-label={x.name} aria-pressed={f.floor === x.id} style={look(x)} onClick={() => paint(id, 'floor', x.id)} />)}</div>
           </section>
-        ) : (
-          <section className={s.group}><h3>{side ? names[side] : 'Toți pereții'}: {paintById(current).name}</h3>
-            <div className={s.paints}>{paints.map((x) => <button key={x.id} type="button" title={x.name} aria-label={x.name} aria-pressed={current === x.id} style={{ background: x.color }} onClick={() => paint(id, surface, x.id)} />)}</div>
+          <TileList name="Gresie" samples={floors} value={f.floor} choose={x => paint(id, 'floor', x)} />
+        </> : <>
+          <section className={s.group}><h3>{side ? names[side] : 'Toți pereții'} · {paintById(current).name}</h3>
+            <div className={s.paints}>{paints.filter(x => !x.tile).map(x => <button key={x.id} type="button" title={x.name} aria-label={x.name} aria-pressed={current === x.id} style={{ background: x.color }} onClick={() => paint(id, surface, x.id)} />)}</div>
             {side && f.sides?.[side] && <button type="button" className={s.textBtn} onClick={() => paint(id, side, null)}>Fă-l ca restul camerei</button>}
           </section>
-        )}
+          <TileList name="Faianță" samples={paints} value={current} choose={x => paint(id, surface, x)} />
+        </>}
       </div>
     </>
   )

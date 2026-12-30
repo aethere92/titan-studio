@@ -82,7 +82,7 @@ function exposure(p: T.Vector3, out: T.Vector3) {
   // Like a camera, it also takes out part of the colour of the light.
   out.set(k * tint[0] ** -0.78, k, k * tint[2] ** -0.78)
 }
-export function Renderer({ sun }: { sun: T.DirectionalLight }) {
+export function Renderer({ sun, daylight }: { sun: T.DirectionalLight; daylight: number }) {
   const { gl, scene, camera, invalidate } = useThree(), size = useThree((s) => s.size)
   const r = useMemo(() => {
     const target = (samples: number) => ({ color: new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples, depthTexture: new T.DepthTexture(4, 4) }), sum: new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false }) })
@@ -136,7 +136,12 @@ export function Renderer({ sun }: { sun: T.DirectionalLight }) {
     const w = Math.max(2, Math.min(full.x, Math.ceil((full.x * k) / 64) * 64)), h = Math.max(2, Math.round((w * full.y) / full.x)), still = t === r.still
     if (t.color.width !== w || t.color.height !== h) { t.color.setSize(w, h); t.sum.setSize(w, h) }
     const cam = camera as T.PerspectiveCamera, u = r.shade.uniforms
+    // Limit automatic gain and white balance after sunset, even in rooms with lamps.
+    const dusk = 1 - Math.min(1, daylight)
     u.exposure.value.copy(r.eye)
+    u.exposure.value.x *= 1 - 0.43 * dusk
+    u.exposure.value.y *= 1 - 0.56 * dusk
+    u.exposure.value.z *= 1 - 0.64 * dusk
     if (still) cam.setViewOffset(w, h, ((n * 0.7548777) % 1) - 0.5, ((n * 0.5698403) % 1) - 0.5, w, h)
     gl.setClearColor(0, 0); gl.setRenderTarget(t.color); gl.clear(); gl.render(scene, cam)
     u.colorTex.value = t.color.texture; u.depthTex.value = t.color.depthTexture; u.inv.value.copy(cam.projectionMatrixInverse); u.res.value.set(w, h)

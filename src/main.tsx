@@ -1,6 +1,7 @@
 import '@fontsource-variable/onest/wght.css'
 import './ui/tokens.css'
 import { createRoot } from 'react-dom/client'
+import { installSession } from './state/session'
 import { App } from './ui/App'
 
 // The keyboard and browser bars can resize the visible area without
@@ -20,4 +21,5 @@ if (viewport) {
   fit()
 }
 
+installSession()
 createRoot(document.getElementById('root')!).render(<App />)

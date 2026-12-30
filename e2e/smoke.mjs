@@ -18,7 +18,7 @@ const open = async (o, at = url) => {
   const c = await b.newContext(o), p = await c.newPage()
   p.on('pageerror', e => { errors.push(e.message); console.error(e.message.slice(0, 130)) })
   if (pages) {
-    await c.route('**/*', route => {
+    await c.route(/^https?:/, route => {
       if (route.request().url().split('#')[0] === url) return route.fulfill({ path: 'private/pages-build/index.html', contentType: 'text/html' })
       errors.push('Resursă externă neașteptată')
       return route.abort()

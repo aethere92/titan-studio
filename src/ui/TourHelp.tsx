@@ -12,7 +12,7 @@ const air = touch
   : [['Privește', 'trage cu mouse-ul sau două degete pe touchpad'], ['Zboară', 'W A S D, încotro privești'], ['Urci, cobori', 'E și Q'], ['Mai repede', 'ține Shift'], ['Aterizezi', 'G sau butonul Zbor']]
 export function TourHelp() {
   const on = useStore((v) => v.help), fly = useStore((v) => v.fly)
-  const selected = useStore((v) => !!v.selected)
+  const selected = useStore((v) => !!v.selection.length)
   if (!on) return null
   const tips = selected && !touch
     ? [['Mută obiectul', 'săgeți · 1 cm, Alt · 1 mm, Shift · 10 cm'], ['Deselectează', 'Esc'], ['Mergi', 'W A S D']]

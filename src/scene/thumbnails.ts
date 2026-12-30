@@ -6,7 +6,7 @@ import { gi } from './gi'
 import { loadModel } from './models'
 
 /** Used only by `npm run thumbs`. The app ships the finished pictures, so browsing the catalog costs no 3D work. */
-export async function renderAll(): Promise<Record<string, string>> {
+export async function renderAll(ids: string[] = []): Promise<Record<string, string>> {
   const W = 440, H = 320, r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.shadowMap.enabled = true
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, W / H, 0.01, 60), sun = new T.DirectionalLight('#fff3e0', 2.2)
   scene.environment = reflections(r); scene.environmentIntensity = 0.45
@@ -27,6 +27,6 @@ export async function renderAll(): Promise<Record<string, string>> {
     return small.toDataURL('image/webp', 0.84)
   }
   await new Promise((ok) => setTimeout(ok, 1500)) // surface textures
-  const out: Record<string, string> = {}; for (const p of products) out[p.id] = await draw(p)
+  const out: Record<string, string> = {}; for (const p of products) if (!ids.length || ids.includes(p.id)) out[p.id] = await draw(p)
   return out
 }

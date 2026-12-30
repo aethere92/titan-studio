@@ -46,7 +46,7 @@ export const sketch = {
 
   balconyD: d('Balcon', 'Adâncime', 1300),
   balconyW: d('Balcon', 'Lățime', 3400, 'dedus', 'Schița îl desenează mai lung. În realitate e cât camera de zi.'),
-  railH: d('Balcon', 'Înălțime balustradă', 1000, 'estimat', 'Lipsește de pe schiță.'),
+  railH: d('Balcon', 'Înălțime parapet sub geam', 1000, 'estimat', 'Lipsește de pe schiță.'),
 
   ceiling: d('Înălțimi', 'Podea → tavan', 2600, 'estimat', 'Lipsește de pe schiță. Merită măsurată.'),
   doorH: d('Înălțimi', 'Uși', 2100),

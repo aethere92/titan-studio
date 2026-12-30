@@ -200,6 +200,48 @@ export function parts(p: Product, size: { w: number; d: number; h: number } = p,
     case 'vase': cyl(0, 0, 0, w, d, h); break
     case 'still': cyl(w * 0.08, d * 0.1, 0, Math.min(w * 0.5, d * 0.8), Math.min(w * 0.5, d * 0.8), h * 0.5); cyl(w * 0.62, d * 0.2, 0, Math.min(w * 0.34, d * 0.6), Math.min(w * 0.34, d * 0.6), h, '#8b9480'); break
     case 'speaker': { const t = h - 412; box(0, 0, t - 30, w, d, 30, '#7b543f'); for (const x of [0, w - 30]) for (const y of [0, d - 30]) box(x, y, 0, 30, 30, t - 30, dark); box((w - 254) / 2, d - 328, t, 254, 310, 400, '#2b292a'); break }
+    case 'microwave':
+      box(0, 0, 0, w, d * 0.96, h, color, { r: 8 })
+      box(w * 0.72, d * 0.95, h * 0.1, w * 0.045, d * 0.05, h * 0.8, steel)
+      break
+    case 'dualFryer':
+      box(0, 0, 0, w, d * 0.8, h, color, { r: 32 })
+      for (const x of [0.2, 0.7]) box(x * w, d * 0.8, h * 0.1, w * 0.1, d * 0.2, h * 0.43, steel)
+      break
+    case 'printer3d':
+      box(0, 0, 0, w, d, h * 0.14, color, { r: 8 })
+      box(w * 0.16, d * 0.19, h * 0.14, w * 0.68, d * 0.64, h * 0.04, '#b48f56')
+      box(w * 0.04, d * 0.4, h * 0.93, w * 0.92, d * 0.1, h * 0.07, color)
+      box(w * 0.38, d * 0.5, h * 0.42, w * 0.24, d * 0.14, h * 0.18, dark)
+      break
+    case 'dobson':
+      cyl(0, 0, 0, w, d, 65, dark)
+      box(w * 0.18, d * 0.24, 65, w * 0.64, d * 0.55, h * 0.39, color)
+      cyl(w * 0.26, d * 0.26, h * 0.44, w * 0.48, d * 0.48, h * 0.56, dark)
+      break
+    case 'swing':
+      cyl(0, 0, 0, w, d, h * 0.02, dark)
+      cyl(w * 0.09, d * 0.19, h * 0.16, w * 0.82, d * 0.74, h * 0.14, color)
+      cyl(w * 0.19, d * 0.19, h * 0.3, w * 0.62, d * 0.24, h * 0.42, color)
+      box(w * 0.47, 0, 0, w * 0.06, d * 0.08, h, dark)
+      break
+    case 'guitars':
+      box(0, d * 0.1, 0, w, d * 0.8, h * 0.07, dark)
+      for (let j = 0; j < 4; j++) {
+        cyl((j + 0.08) * w / 4, d * 0.14, h * 0.07, w * 0.21, d * 0.72, h * 0.46, ['#dfa866', '#81402a', '#bd793a', color][j])
+        box((j + 0.4) * w / 4, d * 0.42, h * 0.53, w / 20, d * 0.16, h * 0.47, dark)
+      }
+      break
+    case 'vinyl':
+      box(0, 0, 0, w, d, h * 0.5, color)
+      cyl(w * 0.054, d * 0.06, h * 0.5, w * 0.68, d * 0.87, h * 0.14, dark)
+      cyl(w * 0.285, d * 0.36, h * 0.64, w * 0.22, d * 0.28, 2, '#c89953')
+      box(w * 0.83, d * 0.22, h * 0.7, w * 0.03, d * 0.56, h * 0.1, dark)
+      break
+    case 'cdplayer': box(0, 0, 0, w, d, h, color); box(w * 0.07, d * 0.93, h, w * 0.43, d * 0.07, 1, steel); break
+    case 'ps5': box(0, 0, 0, w, d, h, color); box(w * 0.23, 0, h, w * 0.54, d, 1, dark); break
+    case 'grinder': cyl(0, 0, 0, w, d * 0.6, h, color); cyl(w * 0.21, d * 0.64, 0, w * 0.58, d * 0.35, h * 0.32, steel); break
+    case 'anna': box(0, 0, 0, w, d * 0.78, h * 0.13, dark); box(0, 0, h * 0.13, w, d * 0.63, h * 0.87, color); box(w * 0.33, d * 0.63, h * 0.5, w * 0.12, d * 0.37, h * 0.08, dark); break
     case 'telescope': cyl(w * 0.04, d / 2 - w * 0.46, 0, w * 0.92, w * 0.92, 60, dark); cyl(w * 0.28, d / 2 - w * 0.22, 60, w * 0.44, w * 0.44, h - 60, color); break
     default: box(0, 0, 0, w, d, h, color, { r: 10 })
   }

@@ -32,3 +32,13 @@
   .card[data-open] { height: auto; }
   .card { grid-area: panel; position: static; width: min(300px, 42vw); max-height: none; border: 0; border-left: 1px solid var(--line); border-radius: 0; box-shadow: none; }
 }
+
+.tools { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 6px; }
+.tools > button { padding: 0 3px; font-size: 13px; gap: 4px; white-space: normal; }
+.group { align-content: start; gap: 6px; grid-template-rows: auto auto; }
+.group .head { align-items: center; }
+.hint, .warning { font-size: 13px; color: var(--ink-2); }
+.warning { display: block; color: var(--danger); }
+.members { max-height: 30dvh; overflow: auto; min-height: 44px; }
+.members > div { display: flex; align-items: center; gap: 6px; justify-content: space-between; font-size: 14px; border-top: 1px solid var(--line); }
+.members span svg { vertical-align: middle; margin-right: 6px; }

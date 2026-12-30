@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { PlanView } from '../plan/PlanView'
 import { arrowDelta, editingControl } from '../state/keyboard'
 import { decode, linkCode } from '../state/share'
-import { duplicateItem, patchItem, receive, redo, removeItem, rotateItem, design, nudge, select, toast, undo, useSelected, useStore, type Panel } from '../state/store'
+import { duplicateItem, translate, receive, redo, removeItem, rotateItem, nudge, select, toast, undo, useSelected, useStore, type Panel } from '../state/store'
+import { cameras } from '../state/session'
 import { ensureStanding, setFly } from '../state/teleport'
 import { CatalogPanel } from './CatalogPanel'
 import { DimsPanel } from './DimsPanel'
@@ -30,13 +31,17 @@ const tabs: { id: Exclude<Panel, null>; label: string; icon: typeof Ruler }[] = 
 export function App() {
   const view = useStore((v) => v.view), panel = useStore((v) => v.panel), splitWalk = useStore((v) => v.splitWalk), room = useStore((v) => v.room)
   const selected = useSelected(), incoming = useStore((v) => v.incoming)
-  const preview = useStore(v => !!v.preview)
+  const preview = useStore(v => !!v.preview), replacing = useStore(v => v.replacing)
   const [seen3d, setSeen] = useState(false)
   const stage = useStage(), with3d = stage.scene, walking = view === 'walk' || (view === 'split' && splitWalk)
   useEffect(() => { if (with3d) setSeen(true) }, [with3d])
   // Opened straight on the plan, the 3D engine arrives while the browser is idle.
   useEffect(() => { const t = setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(() => void load3D()) : void load3D()), 600); return () => clearTimeout(t) }, [])
-  useEffect(() => { if (walking) ensureStanding(room); else setFly(false) }, [walking]) // eslint-disable-line
+  useEffect(() => {
+    if (walking && !cameras.resumeWalk) ensureStanding(room)
+    if (!walking) setFly(false)
+    cameras.resumeWalk = false
+  }, [walking]) // eslint-disable-line
   useEffect(() => {
     const open = () => {
       const code = linkCode(location.hash); if (!code) return
@@ -57,7 +62,10 @@ export function App() {
             <button key={id} type="button" disabled={preview && id !== 'setups'} aria-pressed={panel === id} onClick={() => openPanel(panel === id ? null : id)}><Icon /><span>{label}</span></button>
           ))}
         </nav>
-        {panel && !(selected && isPhone()) && (
+        {replacing && selected && <aside data-drawer className={s.panel} aria-label="Înlocuiește obiectul">
+          <CatalogPanel target={selected} />
+        </aside>}
+        {!replacing && panel && !(selected && isPhone()) && (
           <aside data-drawer className={s.panel} aria-label={tabs.find((t) => t.id === panel)!.label}>
             {panel === 'setups' ? <SetupsPanel /> : panel === 'catalog' ? <CatalogPanel /> : panel === 'finishes' ? <FinishesPanel /> : <DimsPanel />}
           </aside>
@@ -73,7 +81,7 @@ export function App() {
           <StageTools />
           <Toast />
         </main>
-        {selected && <Inspector item={selected} />}
+        {selected && !replacing && <Inspector item={selected} />}
       </div>
     </Tooltip.Provider>
   )
@@ -83,7 +91,7 @@ export function App() {
 function openPanel(panel: Panel) {
   const { view } = useStore.getState()
   useStore.setState({ panel, ...(panel === 'dims' ? { room: null, view: view === '3d' || view === 'walk' ? 'plan' as const : view } : {}) })
-  if (panel) select(null)
+  if (panel) { select(null); useStore.setState({ help: false }) }
 }
 
 function Toast() {
@@ -99,22 +107,22 @@ function useShortcuts() {
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
       if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
       if (mod && key === 'y') { e.preventDefault(); redo(); return }
-      const { selected: id, view } = useStore.getState()
+      const { selection, view, replacing } = useStore.getState(), id = selection[0]
       if (key === 'escape') {
         if (useStore.getState().preview) return leavePreview()
+        if (replacing) return useStore.setState({ replacing: false })
         useStore.setState({ measuring: false }); select(null); return
       }
-      if (!id) return
+      if (!id || replacing) return
+      if (selection.length > 1 && !key.startsWith('arrow')) return
       if (mod && key === 'd') { e.preventDefault(); duplicateItem(id); return }
       if (mod) return
       if (key === 'delete' || key === 'backspace') { e.preventDefault(); removeItem(id) }
       else if (key === 'r') rotateItem(id, e.shiftKey ? -15 : 15)
       else if (key.startsWith('arrow')) {
         e.preventDefault()
-        const item = design().items.find((i) => i.id === id)
-        if (!item) return
         const delta = arrowDelta(e, view)
-        nudge(() => patchItem(id, { x: item.x + delta.x, y: item.y + delta.y }))
+        nudge(() => translate(selection, delta.x, delta.y))
       }
     }
     addEventListener('keydown', on); return () => removeEventListener('keydown', on)

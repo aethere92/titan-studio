@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { equipment } from '../src/catalog/products'
+import { floors, paints } from '../src/model/finishes'
 import { buildHouse } from '../src/model/house'
 import { roomAt } from '../src/model/house'
 import { emptyDesign, sanitize } from '../src/state/design'
@@ -74,4 +76,14 @@ describe('istoric', () => {
   it('cotele măsurate se aplică tuturor variantelor', () => {
     S.setDimension('ceiling', 2580); expect(S.useStore.getState().variants.every((v) => v.design.house.ceiling === 2580)).toBe(true); S.setDimension('ceiling', null)
   })
+})
+
+it('păstrează aparatele și plăcile de format mare la partajare', async () => {
+  const d = sanitize({ items: equipment.map((p, i) => ({ product: p.id, x: 4000, y: 30 + i * 500 })) })
+  d.finishes.baie = { floor: 'gresie-concept', walls: 'perete-calacatta', sides: { n: 'placi-olive-bar' } }
+  const back = await decode(await encode('Nou', d))
+  expect(back.design.items.map(i => i.product)).toEqual(equipment.map(p => p.id))
+  expect(back.design.finishes).toEqual(d.finishes)
+  for (const options of [floors, paints]) expect(new Set(options.map(f => f.id)).size).toBe(options.length)
+  expect(paints.find(p => p.id === 'perete-calacatta')?.tile).toMatchObject({ width: 1200, height: 2400 })
 })

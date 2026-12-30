@@ -27,7 +27,7 @@ Repo-ul este public. Oricine poate vedea sursele, planul și resursele și poate
 ## Structură
 
 - `src/model`: casa și regulile, fără interfață. `sketch.ts` este singurul loc cu cotele din schiță, în milimetri. Pereții, etichetele, 3D-ul și coliziunile se calculează din el.
-- `src/catalog`: produse și forme. `parts.ts` descrie fiecare obiect o singură dată pentru 2D, 3D și imaginea din catalog.
+- `src/catalog`: produse, dimensiuni și forme pentru plan. Modelele 3D din `src/scene/detail` sunt folosite și la generarea miniaturilor.
 - `src/state`: variante, undo, salvare locală, linkuri.
 - `public/models`: modele detaliate, comprimate cu `node scripts/models.mjs <folder>`. Se încarcă doar când apar în variantă; până atunci se vede forma simplă.
 - `src/scene/Renderer.tsx`: în mișcare desenează o imagine rapidă, în repaus adună câteva cadre pentru umbre moi și margini netede, apoi se oprește.
@@ -48,3 +48,32 @@ Repo-ul este public. Oricine poate vedea sursele, planul și resursele și poate
 Datele sunt locale fiecărui browser și fiecărei origini. Aplicația citește variantele Opus din `titan-studio.v2` la prima pornire și scrie separat în `titan-studio.v3`. Cheia veche rămâne intactă. Pentru transfer între GitHub Pages și localhost, folosește „Descarcă fișier”, apoi „Deschide fișier” și „Salvează la mine”.
 
 Aplicația de pe [design-vechi](https://github.com/aethere92/titan-studio/tree/design-vechi) folosește un alt format de date. Versiunea Opus păstrează salvările vechi în browser fără a le importa. Linkurile vechi de forma `#proiect=` și exporturile vechi se deschid cu aplicația de pe acea ramură.
+
+## Editare și vizualizare
+
+- **Selectare multiplă** apare după selectarea unei piese. Atinge piesele pe care vrei să le adaugi sau să le scoți din selecție. Pe calculator poți folosi și Shift + clic. În Tur activează mai întâi „Selectează obiecte cu click”. Trage orice piesă selectată sau folosește săgețile pentru a deplasa grupul. O piesă blocată împiedică mutarea întregului grup.
+- **Înlocuiește** deschide catalogul pentru o singură piesă. Se păstrează centrul, distanța de la podea și unghiul. Noua piesă vine cu dimensiunile și aspectul ei. Verifică eventualele suprapuneri în inspector.
+- **Ora zilei** se schimbă în 3D, Tur și Split, din butonul cu soare sau lună. Lumina este simulată, fără calibrare după orientarea geografică și dată.
+- **Finisaje** oferă 18 opțiuni pentru gresie și 27 pentru faianță. Dimensiunile de pe mostre sunt lățimea și înălțimea sau adâncimea plăcii. Planul desenează rosturile pardoselii la scară. Texturile sunt ilustrative.
+- **Balconul** are patru panouri vitrate. În Dimensiuni poți corecta înălțimea parapetului estimată la 100 cm. Cheia veche `railH` se păstrează.
+- La reîncărcare, fila recuperează vederea, camera virtuală, ora, instrumentele, selecția și, în limita spațiului disponibil, istoricul Undo/Redo. Această stare folosește `sessionStorage`. Nu intră în linkul partajat și nu salvează parola. Gesturile neterminate și traseul de mers se opresc la reîncărcare.
+
+## Repere pentru obiectele din catalog
+
+Modele 3D orientative, cu dimensiuni editabile în Detalii. Valorile sunt în cm, în ordinea lățime × adâncime × înălțime. Verifică modelul exact, cablurile, accesul și spațiul de funcționare înainte de a comanda mobilier.
+
+| Reper | Dimensiuni în scenă | Observații |
+| --- | --- | --- |
+| [Sky-Watcher Classic 200P](https://www.bhphotovideo.com/c/product/1675299-REG/sky_watcher_s11610_classic_200p_dobsonian.html/specs) | 52 × 52 × 125 | Tub de 109,2 × Ø 23,9 cm. Suportul și înălțimea totală sunt estimate în poziție verticală. |
+| Leagăn suspendat | 105 × 105 × 200 | Estimare după fotografie, fără balans. |
+| Stativ cu patru chitare | 90 × 51 × 112 | Estimare cu trei chitare acustice și una electrică. |
+| [Audio-Technica AT-LP120-USB](https://docs.audio-technica.com/us/p52120_01_at_lp120_usb_om.pdf#page=10) | 45 × 35,2 × 15,7 | Capac închis. |
+| [Sony CDP-XE370](https://www.opweb.de/pdf/sony--cdp-xe370--service--ID11621.pdf#page=1) | 43 × 29 × 9,5 | Exemplu de CD player. |
+| [PlayStation 5](https://blog.playstation.com/2020/11/09/ps5-the-ultimate-faq/) | 10,4 × 26 × 39 | Model original cu disc, vertical, fără soclu. |
+| [DF64 Gen 2](https://df64coffee.com/products/df64-gen-2-single-dose-coffee-grinder) | 13 × 22,5 × 30 | Varianta cu burduf. |
+| [Lelit Anna PL41TEM](https://www.lelit.com/product/anna-pl41tem/) | 23 × 38 × 34 | Portafiltru orientat în față. |
+| [Samsung MS23K3513AK/OL](https://www.samsung.com/ro/microwave-ovens/solo/mwo-ms23k3513akol/) | 48,9 × 37,4 × 27,5 | Exemplu de cuptor de 23 L. |
+| [MasterPRO Dual](https://manuals.plus/asin/B09TB2L4HP.pdf#page=9) | 38,4 × 37,4 × 30,8 | Gabarit aproximativ pentru modelul din fotografie. |
+| [Bambu Lab A1](https://cdn1.bambulab.com/documentation/quick-start-f507128172bdf/Quick%20start%20guide%20-%20A1%20combo-EN.pdf#page=30) | 38,5 × 41 × 43 | Fără AMS Lite, bobină, cursa patului și degajarea cablului. |
+
+Pentru a regenera doar unele miniaturi rulează, de exemplu, `npm run thumbs -- bambu-a1 masterpro-dual`. Pentru testele de reîncărcare, selecție, înlocuire, finisaje și adăugare din catalog rulează `npm run test:workspace` după `npm run build:pages`.

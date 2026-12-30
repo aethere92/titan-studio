@@ -14,13 +14,13 @@ export function previewSetup(setup: Setup, keepOwned = true) {
   if (get().incoming) return
   const next = trySetup(current().design, setup, keepOwned)
   const origin = get().preview?.origin ?? { room: get().room, pose: useWalker.getState(), fly: get().fly }
-  set({ preview: { design: next, setup, keepOwned, origin }, selected: null })
+  set({ preview: { design: next, setup, keepOwned, origin }, selection: [], multi: false, replacing: false, details: null })
 }
 export function leavePreview() {
   const origin = get().preview?.origin
   if (!origin) return
   const { view, splitWalk } = get()
-  set({ preview: null, selected: null, room: origin.room, fly: origin.fly && (view === 'walk' || (view === 'split' && splitWalk)) })
+  set({ preview: null, selection: [], multi: false, replacing: false, details: null, room: origin.room, fly: origin.fly && (view === 'walk' || (view === 'split' && splitWalk)) })
   useWalker.setState({ ...origin.pose, path: [] })
 }
 

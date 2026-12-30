@@ -5,7 +5,7 @@ import { footprint, isFlat, productById } from '../catalog/products'
 import { gaps, issues } from '../model/placement'
 import type { Item, Point } from '../model/types'
 import { cm } from '../model/units'
-import { begin, end, select, turnItem, useDesign, useHouse, useStore } from '../state/store'
+import { additive, begin, end, pickItem, turnItem, useDesign, useHouse, useStore } from '../state/store'
 import { itemPieces } from './geometry'
 import { request, useModels } from './models'
 import { hover, overlay } from './rigs'
@@ -19,7 +19,10 @@ export const Item3D = memo(function Item3D({ item, walking, onGrab }: { item: It
   useEffect(() => { if (model && !software) request(model) }, [model])
   const detailed = useMemo(() => { const g = source?.clone(); g?.traverse((o) => { o.raycast = none }); return g }, [source])
   if (!p) return null
-  const flat = isFlat(p), passes = () => walking && !useStore.getState().pickObjects && useStore.getState().selected !== item.id
+  const flat = isFlat(p), passes = () => {
+    const { selection, multi, pickObjects, replacing } = useStore.getState()
+    return replacing || (walking && !pickObjects && !multi && !selection.includes(item.id))
+  }
   return (
     <group position={[item.x / 1000, item.z / 1000, item.y / 1000]} rotation-y={(-item.rot * Math.PI) / 180}>
       {itemPieces(item, !!detailed).map((q, i) => <mesh key={i} geometry={q.geometry} material={q.material} castShadow={q.shadow} receiveShadow raycast={none} />)}
@@ -27,7 +30,7 @@ export const Item3D = memo(function Item3D({ item, walking, onGrab }: { item: It
       <group
         onPointerDown={(e) => { if (flat && passes()) return; onGrab(e, item); e.stopPropagation() }}
         onPointerMove={(e) => { if (flat && passes()) return; e.stopPropagation(); hover.at = null }}
-        onClick={(e) => { if (flat && passes()) return; e.stopPropagation(); if (e.delta < 6 && !passes()) select(item.id) }}>
+        onClick={(e) => { if (flat && passes()) return; e.stopPropagation(); if (e.delta < 5 && !passes()) pickItem(item.id, additive(e.nativeEvent)) }}>
         {footprint(p, item.w, item.d).map((r, i) => <mesh key={i} visible={false} geometry={box} position={[(r.x + r.w / 2) / 1000, item.h / 2000, (r.y + r.d / 2) / 1000]} scale={[r.w / 1000, Math.max(item.h, 20) / 1000, r.d / 1000]} />)}
       </group>
     </group>
@@ -39,6 +42,12 @@ const edges = new T.EdgesGeometry(box)
 const circle = new T.BufferGeometry().setFromPoints(Array.from({ length: 73 }, (_, i) => new T.Vector3(Math.cos((i * Math.PI) / 36), 0, Math.sin((i * Math.PI) / 36))))
 const ring = new T.Line(circle, lineOk); ring.renderOrder = 5
 const TURN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>'
+
+export function Outline({ item, bad }: { item: Item; bad: boolean }) {
+  return (
+      <lineSegments raycast={none} geometry={edges} material={bad ? lineBad : lineOk} renderOrder={5} position={[item.x / 1000, (item.z + item.h / 2) / 1000, item.y / 1000]} rotation-y={(-item.rot * Math.PI) / 180} scale={[item.w / 1000 + 0.01, item.h / 1000 + 0.01, item.d / 1000 + 0.01]} />
+  )
+}
 
 export function Selection3D({ item, ground }: { item: Item; ground: (x: number, y: number, h?: number) => Point | null }) {
   const house = useHouse(), items = useDesign().items
@@ -79,7 +88,7 @@ export function Selection3D({ item, ground }: { item: Item; ground: (x: number, 
   })
   return (
     <>
-      <lineSegments geometry={edges} material={bad ? lineBad : lineOk} renderOrder={5} position={[item.x / 1000, (item.z + item.h / 2) / 1000, item.y / 1000]} rotation-y={(-item.rot * Math.PI) / 180} scale={[item.w / 1000 + 0.01, item.h / 1000 + 0.01, item.d / 1000 + 0.01]} />
+      <Outline item={item} bad={bad} />
       <lineSegments geometry={geo} material={lineOk} renderOrder={5} />
       <primitive object={ring} position={[item.x / 1000, y, item.y / 1000]} scale={radius} />
     </>

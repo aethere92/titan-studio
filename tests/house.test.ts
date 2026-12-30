@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { area, buildHouse, checks, roomById, wallPieces } from '../src/model/house'
+import { walkObstacles, canStand } from '../src/model/walk'
 import { aabb } from '../src/model/geometry'
 import { dimLine, wallNames } from '../src/model/describe'
 import { sketch, sketchKeys } from '../src/model/sketch'
@@ -64,4 +65,15 @@ it('pereții au nume după ce se află pe ei', () => {
   expect(wallNames(h, 'living')).toEqual({ n: 'Peretele exterior', e: 'Peretele cu ușa spre hol', s: 'Peretele cu fereastra', w: 'Peretele cu ușa spre degajament' })
   expect(wallNames(h, 'dormitor').s).toBe('Peretele cu fereastra')
   for (const r of h.rooms) expect(new Set(Object.values(wallNames(h, r.id))).size, r.id).toBe(4)
+})
+
+it('închide balconul la limita utilă și păstrează cota parapetului', () => {
+  for (const house of [h, buildHouse({ railH: 850, balconyW: 3120 })]) {
+    const b = roomById(house, 'balcon'), wall = house.walls.find(w => w.id === 'balcon-sud')!
+    expect(wall.y).toBe(b.y + b.d)
+    expect(wall.openings[0]).toMatchObject({ kind: 'window', start: b.x, width: b.w, sill: house.p.railH })
+    const obs = walkObstacles(house, [])
+    expect(canStand({ x: b.x + b.w / 2, y: b.y + b.d - 10 }, obs)).toBe(false)
+    expect(canStand({ x: b.x + b.w / 2, y: b.y + b.d / 2 }, obs)).toBe(true)
+  }
 })

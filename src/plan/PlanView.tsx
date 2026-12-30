@@ -8,8 +8,9 @@ import { floorById, paintById } from '../model/finishes'
 import { gaps, issues } from '../model/placement'
 import type { Finishes, House, Item, Opening, Point, Rect, Side, Wall } from '../model/types'
 import { cm, m2 } from '../model/units'
+import { cameras } from '../state/session'
 import { registerDrop } from '../state/drop'
-import { begin, end, moveItem, select, turnItem, useDesign, useHouse, useSelected, useStore } from '../state/store'
+import { additive, begin, end, moveItem, pickItem, select, turnItem, useDesign, useHouse, useSelected, useStore } from '../state/store'
 import { useWalker } from '../state/walker'
 import { wheelKind } from '../state/wheel'
 import s from './PlanView.module.css'
@@ -21,13 +22,15 @@ const pad = (r: Rect, n: number): Rect => ({ x: r.x - n, y: r.y - n, w: r.w + 2 
 
 export function PlanView() {
   const house = useHouse(), design = useDesign(), selected = useSelected()
+  const selection = useStore(v => v.selection), multi = useStore(v => v.multi), replacing = useStore(v => v.replacing)
   const room = useStore((st) => st.room), showDims = useStore((st) => st.showDims), measuring = useStore((st) => st.measuring)
   const view = useStore((st) => st.view), splitWalk = useStore((st) => st.splitWalk), dragging = useStore((st) => st.dragging), dims = useStore((st) => !!st.dimFocus)
   const svg = useRef<SVGSVGElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
-  const [cam, setCam] = useState<Cam>({ x: 0, y: 0, k: 10 })
+  const [resume] = useState(() => cameras.plan?.room === room ? cameras.plan : undefined)
+  const [cam, setCam] = useState<Cam>(resume ?? { x: 0, y: 0, k: 10 })
   const live = useRef({ cam, size }); live.current = { cam, size }
-  const moved = useRef(false)
+  const moved = useRef(!!resume)
 
   const fit = useCallback((w: number, h: number) => {
     if (!w || !h) return
@@ -47,7 +50,15 @@ export function PlanView() {
     })
     ro.observe(el); return () => ro.disconnect()
   }, [])
-  useEffect(() => { moved.current = false; fitRef.current(live.current.size.w, live.current.size.h) }, [room, showDims])
+  const framing = useRef({ room, showDims })
+  useLayoutEffect(() => {
+    if (framing.current.room !== room || framing.current.showDims !== showDims) {
+      moved.current = false
+      framing.current = { room, showDims }
+      fitRef.current(live.current.size.w, live.current.size.h)
+    }
+    cameras.plan = moved.current ? { ...cam, room } : undefined
+  }, [room, showDims, cam])
 
   const toPlan = useCallback((cx: number, cy: number): Point => {
     const r = svg.current!.getBoundingClientRect(), { cam: c, size: z } = live.current
@@ -82,11 +93,12 @@ export function PlanView() {
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (pointers.current.size > 1) { if (act.current?.mode !== 'pan') end(true); act.current = { mode: 'pan', dx: 0, dy: 0, start: { x: 0, y: 0 }, went: true }; return }
     const start = { x: e.clientX, y: e.clientY }, target = e.target as Element
-    const id = measuring ? undefined : target.closest('[data-item]')?.getAttribute('data-item') ?? undefined
+    const id = measuring || replacing ? undefined : target.closest('[data-item]')?.getAttribute('data-item') ?? undefined
     if (target.closest('[data-rotate]') && selected) act.current = { mode: 'rotate', id: selected.id, dx: 0, dy: 0, start, went: false }
-    else if (id && (e.pointerType === 'mouse' || id === selected?.id)) {
+    else if (id && (selection.includes(id) || (e.pointerType === 'mouse' && !multi && !additive(e)))) {
       const it = design.items.find((i) => i.id === id)!, p = toPlan(e.clientX, e.clientY)
-      select(id); act.current = { mode: 'item', id, dx: it.x - p.x, dy: it.y - p.y, start, went: false }
+      if (!selection.includes(id)) select(id)
+      act.current = { mode: 'item', id, dx: it.x - p.x, dy: it.y - p.y, start, went: false }
     } else act.current = { mode: 'pan', id, dx: 0, dy: 0, start, went: false }
   }
   const move = (e: React.PointerEvent) => {
@@ -121,8 +133,10 @@ export function PlanView() {
     if (measuring) {
       const p = corner(toPlan(e.clientX, e.clientY), house, live.current.cam.k * 12, measure.done ? undefined : measure.a)
       setMeasure((m) => (!m.a || m.done ? { a: p } : { a: m.a, b: p, done: true }))
-    } else if (a.mode === 'pan') {
-      select(a.id ?? null)
+    } else if (a.id && a.mode !== 'rotate' && (a.mode === 'pan' || multi || additive(e))) {
+      pickItem(a.id, additive(e))
+    } else if (a.mode === 'pan' && !replacing) {
+      select(null)
       if (!a.id && useStore.getState().panel === 'finishes') pickSurface(toPlan(e.clientX, e.clientY))
     }
   }
@@ -149,7 +163,13 @@ export function PlanView() {
         <Labels house={house} k={k} hide={!!selected || measuring || dims} />
         {showDims && !room && size.h > CHAINS_MIN && <Chains house={house} k={k} />}
         <DimFocus house={house} k={k} />
-        {selected && <Selection item={selected} house={house} items={design.items} k={k} />}
+        {selected && (selection.length > 1 || multi || replacing
+          ? sorted.filter(i => selection.includes(i.id)).map(i =>
+            <g key={i.id} data-selected-item={i.id} pointerEvents="none" transform={`translate(${i.x} ${i.y}) rotate(${i.rot})`}
+              className={issues(i, house, design.items, i.id).length ? s.bad : s.sel}>
+              <rect x={-i.w / 2} y={-i.d / 2} width={i.w} height={i.d} />
+            </g>)
+          : <Selection item={selected} house={house} items={design.items} k={k} />)}
         {measuring && measure.a && <Measure a={measure.a} b={measure.b} k={k} />}
         {showWalker && <WalkerMark k={k} />}
       </svg>
@@ -201,12 +221,22 @@ const Structure = memo(function Structure({ house, finishes }: { house: House; f
       <defs>
         <pattern id="hatch" width="90" height="90" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V90" stroke="var(--ink)" strokeWidth="14" opacity=".45" /></pattern>
       </defs>
-      {house.rooms.map((r) => <rect key={r.id} x={r.x} y={r.y} width={r.w} height={r.d} fill={shade(floorById(finishes[r.id].floor).color, 1.45)} />)}
+      {house.rooms.map(r => {
+        const { color, tile } = floorById(finishes[r.id].floor)
+        return <g key={r.id}>
+          <rect x={r.x} y={r.y} width={r.w} height={r.d} fill={shade(color, 1.45)} />
+          {tile && <>
+            <pattern id={`joint-${r.id}`} x={r.x} y={r.y + r.d} width={tile.width} height={tile.height} patternUnits="userSpaceOnUse">
+              <path d={`M0 ${tile.height}V0H${tile.width}`} fill="none" stroke="var(--ink)" strokeWidth="9" opacity=".16" />
+            </pattern>
+            <rect x={r.x} y={r.y} width={r.w} height={r.d} fill={`url(#joint-${r.id})`} />
+          </>}
+        </g>
+      })}
       {house.walls.map((w) => <rect key={w.id} x={w.x} y={w.y} width={w.w} height={w.d} fill={w.kind === 'interior' ? 'var(--wall-2)' : 'var(--wall)'} />)}
       {house.solids.map((w) => w.kind === 'column'
         ? <rect key={w.id} x={w.x} y={w.y} width={w.w} height={w.d} fill="var(--wall)" />
         : <g key={w.id}><rect x={w.x} y={w.y} width={w.w} height={w.d} fill="#fff" /><rect x={w.x} y={w.y} width={w.w} height={w.d} fill="url(#hatch)" /></g>)}
-      <rect x={house.railing.x} y={house.railing.y} width={house.railing.w} height={house.railing.d} fill="var(--wall-2)" />
       {house.rooms.flatMap((r) => {
         const f = finishes[r.id], plain = paintById(f.walls)
         return sides.flatMap((q) => { const c = f.sides?.[q] ? paintById(f.sides[q]!) : plain; if (c.id === 'alb') return []; const [x, y, w, h] = bar(r, q, 34); return [<rect key={r.id + q} x={x} y={y} width={w} height={h} fill={c.color} />] })
@@ -223,7 +253,7 @@ function OpeningMark({ w, o }: { w: Wall; o: Opening }) {
   const gap = <rect x={r.x} y={r.y} width={r.w} height={r.d} fill="#fff" />
   if (!o.hinge) {
     const c = w.axis === 'x' ? r.y + r.d / 2 : r.x + r.w / 2
-    return <g>{gap}<rect x={r.x} y={r.y} width={r.w} height={r.d} className={s.line} />{[-18, 18].map((d) => <line key={d} className={s.line} {...(w.axis === 'x' ? { x1: r.x, x2: r.x + r.w, y1: c + d, y2: c + d } : { y1: r.y, y2: r.y + r.d, x1: c + d, x2: c + d })} />)}</g>
+    return <g>{gap}{o.id === 'f-balcon' && [1, 2, 3].map(i => <rect key={i} x={r.x + r.w * i / 4 - 20} y={r.y} width={40} height={r.d} fill="var(--wall)" />)}<rect x={r.x} y={r.y} width={r.w} height={r.d} className={s.line} />{[-18, 18].map((d) => <line key={d} className={s.line} {...(w.axis === 'x' ? { x1: r.x, x2: r.x + r.w, y1: c + d, y2: c + d } : { y1: r.y, y2: r.y + r.d, x1: c + d, x2: c + d })} />)}</g>
   }
   const hinge = o.hinge === 'start' ? o.start : o.start + o.width, free = o.hinge === 'start' ? o.start + o.width : o.start
   const face = w.axis === 'x' ? (o.swing! > 0 ? r.y + r.d : r.y) : o.swing! > 0 ? r.x + r.w : r.x, tip = face + o.swing! * o.width

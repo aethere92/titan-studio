@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { bake } from '../src/light/bake'
 import { describe as input } from '../src/light/describe'
-import { DAY } from '../src/light/sky'
+import { DAY, lightAt } from '../src/light/sky'
 import { buildHouse } from '../src/model/house'
 import { exampleDesign } from '../src/state/seed'
 
@@ -13,4 +13,15 @@ it('lumina: camerele cu geam sunt luminate de afară, cu mai multă lumină lân
   const g = q.regions[0], up = (k: number) => q.data[(g.x + 6 + q.size[0] * (3 + q.size[1] * (k + (q.size[2] / 6) * 2))) * 4]
   expect(up(g.res[2] - 3)).toBeGreaterThan(up(2) * 1.5)
   expect(g.mean).toBeGreaterThan(0.02)
+})
+
+it('ora schimbă direcția umbrelor, intensitatea cerului și iluminatul interior', () => {
+  for (const walk of [true, false]) {
+    const a = lightAt(600, walk), b = lightAt(960, walk), dark = lightAt(1320, walk)
+    expect(a.sky.sun[0]).toBeCloseTo(-b.sky.sun[0])
+    expect(a.daylight).toBeGreaterThan(dark.daylight)
+    expect(a.sky.lamps).toBeLessThan(dark.sky.lamps)
+    expect(lightAt(0, walk)).toEqual(dark)
+    for (let t = 0; t < 1440; t += 15) expect(Math.hypot(...lightAt(t, walk).sky.sun)).toBeCloseTo(1)
+  }
 })

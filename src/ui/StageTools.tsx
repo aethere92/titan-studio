@@ -1,5 +1,5 @@
-import { DropdownMenu as M } from 'radix-ui'
-import { BrickWall, Check, ChevronDown, CircleHelp, DoorClosed, DoorOpen, Footprints, MapPin, MousePointerClick, Orbit, PencilRuler, Plane, Ruler } from 'lucide-react'
+import { DropdownMenu as M, Popover as P } from 'radix-ui'
+import { Sun, Sunrise, Sunset, Moon, BrickWall, Check, ChevronDown, CircleHelp, DoorClosed, DoorOpen, Footprints, MapPin, MousePointerClick, Orbit, PencilRuler, Plane, Ruler } from 'lucide-react'
 import { area, roomAt } from '../model/house'
 import type { RoomId } from '../model/types'
 import { cm, m2 } from '../model/units'
@@ -19,7 +19,7 @@ export function StageTools() {
   const { plan, scene, split } = useStage(), walking = view === 'walk' || (view === 'split' && splitWalk), orbit = view === '3d' || (view === 'split' && scene && !splitWalk)
   return (
     <>
-      <div className={s.left}><RoomPicker walking={walking} /></div>
+      <div className={s.left}><RoomPicker walking={walking} />{scene && !split && <DayTime />}</div>
       {plan && (
         <div className={s.plan} data-split={split || undefined}>
           <IconBtn label="Lanțuri de cote" aria-pressed={showDims} onClick={() => useStore.setState({ showDims: !showDims })}><PencilRuler /></IconBtn>
@@ -28,6 +28,7 @@ export function StageTools() {
       )}
       {scene && (
         <div className={s.scene} data-walking={walking || undefined} data-split={split || undefined}>
+          {split && <DayTime />}
           {view === 'split' && <IconBtn label={splitWalk ? 'Vezi din exterior' : 'Plimbă-te aici'} aria-pressed={splitWalk} onClick={() => useStore.setState({ splitWalk: !splitWalk })}>{splitWalk ? <Orbit /> : <Footprints />}</IconBtn>}
           {walking && <Btn aria-label="Zbor" aria-pressed={fly} title={fly ? 'Aterizează (G)' : 'Zboară liber, și prin pereți (G)'} onClick={() => setFly(!fly)}><Plane /><span>Zbor</span></Btn>}
           <Btn aria-label="Uși" aria-pressed={doors} title={doors ? 'Ascunde ușile' : 'Arată ușile'} onClick={() => useStore.setState({ showDoors: !doors })}>{doors ? <DoorClosed /> : <DoorOpen />}<span>Uși</span></Btn>
@@ -55,7 +56,7 @@ export function RoomPicker({ walking = false }: { walking?: boolean }) {
   const pick = (id: string) => goRoom((id || null) as RoomId | null, walking)
   return (
     <M.Root modal={false}>
-      <M.Trigger asChild><Btn><MapPin />{current?.name ?? (walking ? 'Alege camera' : 'Toată casa')}<ChevronDown /></Btn></M.Trigger>
+      <M.Trigger asChild><Btn aria-label={current?.name ?? (walking ? 'Alege camera' : 'Toată casa')}><MapPin /><span>{current?.name ?? (walking ? 'Alege camera' : 'Toată casa')}</span><ChevronDown /></Btn></M.Trigger>
       <M.Portal><M.Content className={menu.menu} align="start" sideOffset={6} collisionPadding={8}>
         <M.RadioGroup value={room ?? ''} onValueChange={pick}>
           {!walking && <M.RadioItem value="" className={menu.item}><span className={menu.check}><M.ItemIndicator><Check /></M.ItemIndicator></span>Toată casa</M.RadioItem>}
@@ -63,5 +64,29 @@ export function RoomPicker({ walking = false }: { walking?: boolean }) {
         </M.RadioGroup>
       </M.Content></M.Portal>
     </M.Root>
+  )
+}
+
+const periods = [
+  [7, 'Dimineață', Sunrise], [13, 'Prânz', Sun], [19, 'Apus', Sunset], [22, 'Noapte', Moon],
+] as const
+
+function DayTime() {
+  const minutes = useStore(v => v.minutes), hour = Math.floor(minutes / 60)
+  const time = [hour, minutes % 60].map(n => String(n).padStart(2, '0')).join(':')
+  const Icon = hour < 6 || hour >= 21 ? Moon : hour < 10 ? Sunrise : hour < 17 ? Sun : Sunset
+  return (
+    <P.Root>
+      <P.Trigger asChild><Btn className={s.clock} title="Ora zilei" aria-label={`Ora zilei, ${time}`}><Icon /><span>{time}</span></Btn></P.Trigger>
+      <P.Portal>
+        <P.Content aria-label="Lumina în apartament" className={s.light} align="start" sideOffset={8} collisionPadding={8}>
+          <div><strong>Ora zilei</strong><output>{time}</output></div>
+          <input type="range" min={0} max={1425} step={15} value={minutes} aria-label="Ora zilei" aria-valuetext={time} onChange={e => useStore.setState({ minutes: e.target.valueAsNumber })} />
+          <div>{periods.map(([h, label, Symbol]) => (
+            <button type="button" key={h} aria-pressed={minutes === h * 60} onClick={() => useStore.setState({ minutes: h * 60 })}><Symbol />{label}</button>
+          ))}</div>
+        </P.Content>
+      </P.Portal>
+    </P.Root>
   )
 }
