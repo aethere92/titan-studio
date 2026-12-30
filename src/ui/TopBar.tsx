@@ -23,7 +23,10 @@ export function TopBar() {
     <header className={s.bar}>
       <VariantMenu />
       <ToggleGroup.Root type="single" className={s.views} value={view} onValueChange={(v) => v && useStore.setState({ view: v as View, measuring: false })} aria-label="Vedere">
-        {views.map(({ id, label, icon: Icon }) => <ToggleGroup.Item key={id} value={id}><Icon />{label}</ToggleGroup.Item>)}
+        {/* Pointer clicks return arrows to the workspace. Keyboard users can still navigate the group. */}
+        {views.map(({ id, label, icon: Icon }) => (
+          <ToggleGroup.Item key={id} value={id} onClick={(e) => { if (e.detail) e.currentTarget.blur() }}><Icon />{label}</ToggleGroup.Item>
+        ))}
       </ToggleGroup.Root>
       <div className={s.actions}>
         <IconBtn label="Anulează (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Undo2 /></IconBtn>

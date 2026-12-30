@@ -12,11 +12,15 @@ const air = touch
   : [['Privește', 'trage cu mouse-ul sau două degete pe touchpad'], ['Zboară', 'W A S D, încotro privești'], ['Urci, cobori', 'E și Q'], ['Mai repede', 'ține Shift'], ['Aterizezi', 'G sau butonul Zbor']]
 export function TourHelp() {
   const on = useStore((v) => v.help), fly = useStore((v) => v.fly)
+  const selected = useStore((v) => !!v.selected)
   if (!on) return null
+  const tips = selected && !touch
+    ? [['Mută obiectul', 'săgeți · 1 cm, Alt · 1 mm, Shift · 10 cm'], ['Deselectează', 'Esc'], ['Mergi', 'W A S D']]
+    : fly ? air : rows
   return (
     <section className={s.card} aria-label="Cum te miști în tur">
       <Btn icon aria-label="Închide ajutorul" onClick={() => showHelp(false)}><X /></Btn>
-      <dl>{(fly ? air : rows).map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+      <dl>{tips.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
     </section>
   )
 }

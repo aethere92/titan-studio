@@ -2,6 +2,7 @@ import { Tooltip } from 'radix-ui'
 import { ArmchairIcon, LayoutTemplate, PaintRoller, Ruler } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { PlanView } from '../plan/PlanView'
+import { arrowDelta, editingControl } from '../state/keyboard'
 import { decode, linkCode } from '../state/share'
 import { duplicateItem, patchItem, receive, redo, removeItem, rotateItem, design, nudge, select, toast, undo, useSelected, useStore, type Panel } from '../state/store'
 import { ensureStanding, setFly } from '../state/teleport'
@@ -41,7 +42,7 @@ export function App() {
     }
     open(); addEventListener('hashchange', open); return () => removeEventListener('hashchange', open)
   }, [])
-  useShortcuts(walking && view === 'walk')
+  useShortcuts()
 
   return (
     <Tooltip.Provider delayDuration={350}>
@@ -88,26 +89,28 @@ function Toast() {
   return <div className={s.toastHost} role="status">{t && <p key={t.key} className={s.toast}>{t.text}</p>}</div>
 }
 
-function useShortcuts(walking: boolean) {
+function useShortcuts() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest?.('input,textarea,[role=menu],[role=dialog]')) return
+      if (editingControl(e)) return
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
       if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
       if (mod && key === 'y') { e.preventDefault(); redo(); return }
-      const id = useStore.getState().selected
+      const { selected: id, view } = useStore.getState()
       if (key === 'escape') { useStore.setState({ measuring: false }); select(null); return }
       if (!id) return
       if (mod && key === 'd') { e.preventDefault(); duplicateItem(id); return }
       if (mod) return
       if (key === 'delete' || key === 'backspace') { e.preventDefault(); removeItem(id) }
       else if (key === 'r') rotateItem(id, e.shiftKey ? -15 : 15)
-      else if (!walking && key.startsWith('arrow')) {
+      else if (key.startsWith('arrow')) {
         e.preventDefault()
-        const step = e.altKey ? 1 : e.shiftKey ? 100 : 10, i = design().items.find((x) => x.id === id)
-        if (i) nudge(() => patchItem(id, { x: i.x + (key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0), y: i.y + (key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0) }))
+        const item = design().items.find((i) => i.id === id)
+        if (!item) return
+        const delta = arrowDelta(e, view)
+        nudge(() => patchItem(id, { x: item.x + delta.x, y: item.y + delta.y }))
       }
     }
     addEventListener('keydown', on); return () => removeEventListener('keydown', on)
-  }, [walking])
+  }, [])
 }

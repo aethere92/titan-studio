@@ -7,6 +7,7 @@ import { follow, stepBy, type walkObstacles } from '../model/walk'
 import { useHouse, useStore } from '../state/store'
 import { setFly } from '../state/teleport'
 import { EYE, joystick, lens, useWalker } from '../state/walker'
+import { editingControl } from '../state/keyboard'
 import { wheelKind } from '../state/wheel'
 
 /** Pointer currently dragging an object; camera controls ignore it. */
@@ -39,7 +40,7 @@ export function OrbitRig() {
     Object.assign(c, { enableDamping: false, maxPolarAngle: 1.45, minDistance: 2, maxDistance: 45, zoomToCursor: true })
     c.mouseButtons = { LEFT: T.MOUSE.ROTATE, MIDDLE: T.MOUSE.PAN, RIGHT: T.MOUSE.ROTATE }
     c.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN }
-    c.addEventListener('change', () => invalidate())
+    c.addEventListener('change', () => { lens.azimuth = c.getAzimuthalAngle(); invalidate() })
     // The object handler runs first on the same event, so a held pointer never rotates the camera.
     const guard = (e: PointerEvent) => { c.enabled = held.id !== e.pointerId || e.type === 'pointerup' }
     const off = new T.Vector3(), ball = new T.Spherical()
@@ -69,7 +70,6 @@ export function OrbitRig() {
   return null
 }
 
-const typing = (e: Event) => (e.target as HTMLElement).closest?.('input,textarea,select,[role=menu],[role=dialog]')
 export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstacles> }) {
   const { camera, gl, invalidate } = useThree(), size = useThree((v) => v.size)
   const keys = useRef(new Set<string>()), mark = useRef<HTMLElement>(null)
@@ -104,12 +104,12 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
       if (kind === 'pad') { stop(); look(e.deltaX, e.deltaY, 0.75) } else { lens.fov = clamp(lens.fov * Math.exp(e.deltaY * (kind === 'pinch' ? 0.01 : 0.0012)), 30, 90); invalidate() }
     }
     const kd = (e: KeyboardEvent) => {
-      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (editingControl(e) || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.code === 'Escape') return stop()
       if (e.code === 'KeyF' && !e.repeat) { if (document.pointerLockElement) document.exitPointerLock(); else void el.requestPointerLock() ; return }
       if (e.code === 'KeyG' && !e.repeat) return setFly(!useStore.getState().fly)
       if (!/^(Arrow|Key[WASDQE]$|Shift)/.test(e.code)) return
-      const st = useStore.getState(); if (e.code.startsWith('Arrow') && st.view === 'split' && st.selected) return
+      if (e.code.startsWith('Arrow') && useStore.getState().selected) return
       e.preventDefault(); keys.current.add(e.code); stop(); invalidate()
     }
     const ku = (e: KeyboardEvent) => { keys.current.delete(e.code) }, wake = () => invalidate(), off = useWalker.subscribe(wake), leave = () => { hover.at = null; invalidate() }

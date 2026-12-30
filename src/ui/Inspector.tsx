@@ -54,7 +54,7 @@ export function Inspector({ item }: { item: Item }) {
         {!p.model && <><h3>Culoare</h3>
           <div className={s.colors}>{swatches.map((c) => <button key={c} type="button" style={{ background: c }} aria-label={`Culoare ${c}`} aria-pressed={(item.color ?? p.color) === c} className={cx((item.color ?? p.color) === c && s.on)} onClick={() => patchItem(item.id, { color: c })} />)}</div></>}
         {p.url && <a className={s.shop} href={p.url} target="_blank" rel="noopener noreferrer">Vezi la {p.brand}<ArrowUpRight /></a>}
-        <p className={s.tip}>Derulează peste o valoare ca să o schimbi cu 1 cm. Cu Shift, 10 cm. Cu Alt, 1 mm.</p>
+        <p className={s.tip}>Mută obiectul cu săgețile sau derulează peste o valoare. Pasul este de 1 cm, cu Alt de 1 mm și cu Shift de 10 cm.</p>
       </div>
     </aside>
   )

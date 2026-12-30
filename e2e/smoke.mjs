@@ -61,6 +61,21 @@ await step('derularea peste un câmp schimbă valoarea; un singur undo', async (
   await p.keyboard.down('Alt'); await p.mouse.wheel(0, -120); await p.keyboard.up('Alt'); await p.waitForTimeout(700); assert.equal(await field(p, 'Sus').inputValue(), '83,1')
   for (const v of ['83', '80,7']) { await p.getByRole('button', { name: /Anulează/ }).click(); await p.waitForTimeout(300); assert.equal(await field(p, 'Sus').inputValue(), v) }
 })
+await step('plan: săgeți, pași exacți, un singur undo și protecția câmpurilor', async () => {
+  const pos = async () => (await saved(p)).design.items.find(i => i.product === 'media-hung')
+  const before = await pos()
+  await field(p, 'Sus').focus()
+  await p.keyboard.press('ArrowLeft')
+  await p.keyboard.press('Enter')
+  await p.keyboard.press('ArrowRight')
+  await p.keyboard.press('Alt+ArrowLeft')
+  await p.keyboard.press('Shift+ArrowUp')
+  await p.waitForTimeout(600)
+  assert.deepEqual(await pos(), { ...before, x: before.x + 9, y: before.y - 100 })
+  await p.keyboard.press('Control+z')
+  await p.waitForTimeout(450)
+  assert.deepEqual(await pos(), before)
+})
 await step('panoul obiectului nu are derulare orizontală', async () => {
   const c = p.getByRole('complementary', { name: /Obiect selectat/ }); assert.equal(await c.evaluate((e) => e.scrollWidth - e.clientWidth), 0)
 })
@@ -97,6 +112,18 @@ await step('mutare în 3D, sincronizată cu planul', async () => {
   }
   assert.ok(hit, 'niciun obiect mutat în 3D')
 })
+await step('schimbarea vederii cu mouse-ul păstrează săgețile pentru selecție', async () => {
+  const before = (await saved(p)).design.items
+  await view(p, '3D')
+  await p.keyboard.press('ArrowRight')
+  await p.waitForTimeout(600)
+  const moved = (await saved(p)).design.items.filter((item, i) => item.x === before[i].x + 10)
+  assert.equal(moved.length, 1)
+  await view(p, 'Split')
+  await p.keyboard.press('ArrowLeft')
+  await p.waitForTimeout(600)
+  assert.deepEqual((await saved(p)).design.items, before)
+})
 let link
 await step('link de partajare', async () => {
   await p.getByRole('button', { name: 'Trimite varianta' }).click(); link = await p.getByRole('textbox', { name: 'Linkul variantei' }).inputValue(); console.log('  lungime link:', link.length)
@@ -111,8 +138,16 @@ await step('cealaltă persoană vede, salvează și editează', async () => {
 })
 await step('cotă măsurată + ușă de balcon', async () => {
   await view(p, 'Plan'); await p.keyboard.press('Escape'); await p.getByRole('button', { name: 'Dimensiuni', exact: true }).click()
-  await field(p, 'Camera de zi: cât e de lată ușa de balcon?').fill('75'); await p.keyboard.press('Enter'); await p.waitForTimeout(500); assert.equal((await saved(p)).design.house.balconyDoorW, 750)
-  await field(p, 'Cât e de la podea la tavan?').fill('255,3'); await p.keyboard.press('Enter'); await p.waitForTimeout(500); assert.equal((await saved(p)).design.house.ceiling, 2553)
+  const dimension = async (label, text, key, mm) => {
+    await field(p, label).fill(text)
+    await p.keyboard.press('Enter')
+    await p.waitForFunction(({ key, mm }) => {
+      const s = JSON.parse(localStorage.getItem('titan-studio.v2'))
+      return s.variants.find(v => v.id === s.activeId).design.house[key] === mm
+    }, { key, mm }, { timeout: 5000 })
+  }
+  await dimension('Camera de zi: cât e de lată ușa de balcon?', '75', 'balconyDoorW', 750)
+  await dimension('Cât e de la podea la tavan?', '255,3', 'ceiling', 2553)
   await p.locator('[data-dim=entryX]').hover(); await p.getByText('38 cm', { exact: true }).waitFor()
 })
 await step('mers din tastatură în tur', async () => {
@@ -120,6 +155,32 @@ await step('mers din tastatură în tur', async () => {
   const a = await p.locator('canvas').screenshot(); await p.keyboard.down('w'); await p.waitForTimeout(900); await p.keyboard.up('w'); const z = await p.locator('canvas').screenshot(); assert.ok(!a.equals(z))
 })
 const tour = () => p.evaluate(() => window.__walker())
+await step('tur: săgețile mută doar obiectul selectat, apoi camera după Esc', async () => {
+  const tv = async () => (await saved(p)).design.items.find(i => i.product === 'tv-55')
+  const before = await tv(), restore = await tour()
+  await p.getByRole('button', { name: 'Selectează obiecte cu click' }).click()
+  await p.evaluate(({ x, y }) => window.__stand({ x: x - 900, y, yaw: Math.PI / 2, pitch: -0.4, path: [] }), before)
+  await p.waitForTimeout(400)
+  await p.mouse.click(...await centre(p.locator('canvas')))
+  await p.getByRole('complementary', { name: /Obiect selectat: Televizor 55/ }).waitFor()
+  const stationary = await tour()
+  await p.keyboard.down('ArrowRight')
+  await p.waitForTimeout(200)
+  await p.keyboard.up('ArrowRight')
+  await p.keyboard.press('Alt+ArrowDown')
+  await p.waitForTimeout(600)
+  assert.deepEqual(await tour(), stationary)
+  assert.deepEqual(await tv(), { ...before, x: before.x - 1, y: before.y + 10 })
+  await p.keyboard.press('Control+z')
+  await p.keyboard.press('Escape')
+  await p.keyboard.down('ArrowLeft')
+  await p.waitForFunction(yaw => window.__walker().yaw > yaw, stationary.yaw)
+  await p.keyboard.up('ArrowLeft')
+  await p.getByRole('button', { name: /Click-ul selectează obiecte/ }).click()
+  await p.evaluate(state => window.__stand(state), restore)
+  await p.waitForTimeout(450)
+  assert.deepEqual(await tv(), before)
+})
 await step('tur: tasta și click-ul dreapta „pierdute” nu mai blochează nimic', async () => {
   await p.keyboard.down('w'); await p.waitForTimeout(200)
   const prevented = await p.evaluate(() => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector('canvas').dispatchEvent(e); return e.defaultPrevented }); assert.ok(prevented)

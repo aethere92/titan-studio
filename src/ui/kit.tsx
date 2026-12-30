@@ -2,6 +2,7 @@ import { Dialog as D, Tooltip } from 'radix-ui'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { cm, parseCm } from '../model/units'
+import { stepMm } from '../state/keyboard'
 import { wheelKind } from '../state/wheel'
 import s from './kit.module.css'
 
@@ -60,7 +61,7 @@ export function CmField({ label, value, onCommit, onStep, disabled, unit = 'cm',
     skip.current = false; setText(null)
   }
   const box = useRef<HTMLLabelElement>(null), rest = useRef(0), step = (dir: number, e: { shiftKey: boolean; altKey: boolean }) => {
-    const by = unit === '°' ? (e.altKey ? 1 : e.shiftKey ? 15 : 5) : e.altKey ? 1 : e.shiftKey ? 100 : 10
+    const by = unit === '°' ? (e.altKey ? 1 : e.shiftKey ? 15 : 5) : stepMm(e)
     const v = Math.max(min, dir > 0 ? (Math.floor(value / by + 1e-6) + 1) * by : (Math.ceil(value / by - 1e-6) - 1) * by)
     setText(null); if (v !== value) onStep?.(v)
   }
