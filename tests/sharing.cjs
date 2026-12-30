@@ -43,7 +43,7 @@ const password =
     const owner = await b.newContext({ viewport: { width: 1250, height: 800 } })
     const p = await open(owner)
     await p.selectOption('#quickView', 'kit')
-    await p.selectOption('#kitchenStyle', 'japandi')
+    await p.selectOption('#livingLayout', 'japandi')
     await p.waitForTimeout(1100)
     await p.screenshot({ path: 'private/japandi.jpg' })
     await p.click('#projects')
@@ -62,12 +62,15 @@ const password =
     const guest = await b.newContext()
     const q = await open(guest, link)
     assert.equal(await q.inputValue('#editName'), 'Mesteacăn')
-    assert.equal(await q.inputValue('#kitchenStyle'), 'japandi')
+    assert.equal(
+      await q.getAttribute('#livingStyle', 'data-kitchen'),
+      'japandi',
+    )
     await q.click('#saveAs')
     await q.waitForSelector('#saveActive')
     await q.click('#endEdit')
     await q.selectOption('#quickView', 'kit')
-    await q.selectOption('#kitchenStyle', 'classic')
+    await q.selectOption('#livingLayout', 'classic')
     await q.click('#material')
     await q.click('#projects')
     const reply = await share(q)
@@ -81,14 +84,20 @@ const password =
       .locator('input')
     assert.equal(await conflict.isChecked(), false)
     await r.click('#mergePlan')
-    assert.equal(await r.inputValue('#kitchenStyle'), 'classic')
+    assert.equal(
+      await r.getAttribute('#livingStyle', 'data-kitchen'),
+      'classic',
+    )
     assert.match(await r.textContent('#material'), /deschis/)
     await r.click('#saveAs')
     assert.notEqual(await r.inputValue('#savedList'), saved)
     await r.click('#endEdit')
     await r.selectOption('#quickView', '3')
     await r.selectOption('#livingLayout', saved)
-    assert.equal(await r.inputValue('#kitchenStyle'), 'japandi')
+    assert.equal(
+      await r.getAttribute('#livingStyle', 'data-kitchen'),
+      'japandi',
+    )
     assert.deepEqual(errors, [])
     console.log(
       'Conflict resolution, independent copy and saved arrangement OK',

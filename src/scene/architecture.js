@@ -196,8 +196,8 @@ export function architecture(scene, refresh) {
   wall(-0.18, -0.18, 7.61, 0.18, 'N')
   wall(8.33, -0.18, 1.13, 0.18, 'N')
   door(7.43, -0.18, 0.9, 0.18)
-  block(7.43, -0.1, 0.9, 0.06, 2.1, 0, mat(0x9c7658))
-  block(7.51, -0.03, 0.15, 0.045, 0.04, 1, metal)
+  block(7.43, -0.1, 0.9, 0.06, 2.1, 0, mat(0x9c7658)).userData.opening = true
+  block(7.51, -0.03, 0.15, 0.045, 0.04, 1, metal).userData.opening = true
   wall(-0.18, 0, 0.18, 5.6, 'W')
   wall(9.28, 0, 0.18, 6.9, 'E')
   wall(3.4, 0, 0.14, 0.82)
@@ -237,7 +237,8 @@ export function architecture(scene, refresh) {
     for (let a of [y, 2.06])
       block(x, z + 0.09, w, 0.07, 0.045, a, trim, f, false)
     if (!bal) block(x, z + 0.12, w, 0.01, 2.1 - y, y, glass, f, false)
-    if (!bal) block(x, z - 0.045, w, 0.32, 0.04, 0.8, white)
+    if (!bal)
+      block(x, z - 0.045, w, 0.32, 0.04, 0.8, white).userData.opening = true
     tall.push(block(x, z, w, 0.25, 0.5, 2.1, white))
   }
   windowBay(0.89, 5.35, 1.6)

@@ -21,6 +21,10 @@ type Review = {
   changes: { label: string; conflict: boolean }[] | null
 }
 interface Studio {
+  clickWalk: boolean
+  measuring: boolean
+  wallHeight: number
+  japandi: boolean
   received: string
   review: Review | null
   dirty: boolean
@@ -53,6 +57,10 @@ interface Studio {
   catalogNote: string
 }
 let state: Studio = {
+  clickWalk: false,
+  measuring: false,
+  wallHeight: 0,
+  japandi: false,
   received: '',
   draftName: '',
   review: null,
@@ -105,6 +113,11 @@ export function tab(tab: Tab) {
   document.getElementById('studioEdit')?.scrollTo(0, 0)
 }
 export const commands = {
+  kitchenStyle: (on: boolean) => {},
+  walkToggle: () => {},
+  ruler: () => {},
+  clearRuler: () => {},
+  height: (cm: number) => {},
   fov: (value: number) => {},
   surface: (key: string) => {},
   finish: (id: string, all: boolean) => {},

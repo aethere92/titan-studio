@@ -253,7 +253,7 @@ export function setupEditor({
     incoming = d.incoming || ''
     replyTo = d.replyTo || ''
     review = d.review || null
-    baseline = d.baseline || JSON.stringify(snapshot())
+    baseline = d.baseline ?? JSON.stringify(snapshot())
     undo = d.undo || []
     redo = d.redo || []
     apply()
@@ -828,23 +828,28 @@ export function setupEditor({
     }
   }
   commands.preset = (layout) => {
-    if (!allowChange()) return
-    activate(
-      {
-        version: 1,
-        layout,
-        three: true,
-        door: true,
-        lift: false,
-        forever: false,
-        width: 80,
-        finish: 0,
-        moves: {},
-        surfaces: {},
-      },
-      '',
+    const next = snapshot()
+    // Only the built-in living-room groups depend on this preset.
+    const reset = movable.filter(
+      (p) =>
+        !p.product &&
+        next.moves[p.id] &&
+        regionOf({ rects: p.base }) === 'living',
     )
-    note('Preset încărcat. Salvează-l cu un nume pentru a păstra modificările.')
+    if (
+      reset.length &&
+      !window.confirm(
+        'Înlocuiești pozițiile personalizate din sufragerie? Celelalte camere se păstrează.',
+      )
+    )
+      return
+    for (const p of reset) delete next.moves[p.id]
+    next.layout = layout
+    const savedState = baseline
+    activate(next, active, draftName, replyTo, review)
+    baseline = savedState
+    options()
+    note('Sufragerie actualizată. Celelalte camere s-au păstrat.')
   }
   commands.rename = () => {
     const item = saved.find((o) => o.id === active)
@@ -1115,6 +1120,7 @@ export function setupEditor({
     get dragging() {
       return !!drag
     },
+    settingsChanged: options,
     choose(id) {
       commands.load(id)
     },

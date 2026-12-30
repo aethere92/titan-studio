@@ -1,7 +1,9 @@
+import './Survey.css'
 import { useStudio, commands } from './state'
 import styles from './Navigation.module.css'
 import { createRoot } from 'react-dom/client'
-import { flushSync } from 'react-dom'
+import { useSyncExternalStore } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import {
   Box,
   Cuboid,
@@ -17,12 +19,53 @@ import {
   Sofa,
   PencilRuler,
   Ruler,
+  MousePointer2,
+  ArrowLeftRight,
+  BrickWall,
   RotateCcw,
 } from 'lucide-react'
 import { LayoutPicker } from './LayoutPicker'
 import { Editor, EditorOverlay } from './Editor'
+const touchLayout = matchMedia('(max-width:820px),(pointer:coarse)')
+function subscribeLayout(change: () => void) {
+  touchLayout.addEventListener('change', change)
+  return () => touchLayout.removeEventListener('change', change)
+}
+function WallControl() {
+  const { wallHeight } = useStudio()
+  const mobile = useSyncExternalStore(
+    subscribeLayout,
+    () => touchLayout.matches,
+  )
+  const control = (
+    <div id="wallControl" title="Înălțimea vizibilă a pereților">
+      <BrickWall />
+      <span>Pereți · {wallHeight ? wallHeight + ' cm' : 'Auto'}</span>
+      <input
+        aria-label="Înălțime vizibilă pereți (cm)"
+        id="wallHeight"
+        type="range"
+        min="10"
+        max="260"
+        step="5"
+        value={wallHeight || 90}
+        onChange={(e) => commands.height(Number(e.target.value))}
+      />
+      <button
+        type="button"
+        aria-label="Pereți automați"
+        onClick={() => commands.height(0)}
+      >
+        <RotateCcw />
+      </button>
+    </div>
+  )
+  return mobile
+    ? createPortal(control, document.getElementById('app')!)
+    : control
+}
 function Header() {
-  const { mode, room, field } = useStudio()
+  const { mode, room, field, clickWalk, measuring } = useStudio()
   return (
     <>
       <header>
@@ -33,6 +76,28 @@ function Header() {
           <div>
             Titan Studio<small>2 camere · Nemobilat</small>
           </div>
+        </div>
+        <div className="sceneTools">
+          <button
+            id="ruler"
+            aria-pressed={measuring}
+            title="Măsoară între două puncte"
+            onClick={() => commands.ruler()}
+          >
+            <Ruler /> Măsoară
+          </button>
+          {mode === 'walk' && (
+            <button
+              id="clickWalk"
+              title="Mergi la punctul ales pe podea"
+              aria-pressed={clickWalk}
+              onClick={() => commands.walkToggle()}
+            >
+              <MousePointer2 />
+              Mers la clic
+            </button>
+          )}
+          {mode === 'model' && <WallControl />}
         </div>
         <nav>
           <button id="model" className={mode === 'model' ? 'active' : ''}>
@@ -51,6 +116,8 @@ function Header() {
         <div className="bar">
           <button
             id="finishes"
+            aria-label="Finisaje"
+            title="Finisaje"
             onClick={() => {
               const app = document.getElementById('app')!
               if (!app.classList.contains('editing'))
@@ -62,16 +129,17 @@ function Header() {
           >
             <PaintRoller /> Finisaje
           </button>
-          <button id="addFurniture">
+          <button id="addFurniture" aria-label="Mobilier" title="Mobilier">
             <Sofa aria-hidden="true" />
             Mobilier
           </button>
-          <button id="editHome">
+          <button id="editHome" aria-label="Editează" title="Editează">
             <PencilRuler />
             <span id="editAction">Editează</span>
           </button>
           <button
             id="projects"
+            aria-label="Proiecte"
             title="Salvează și distribuie"
             onClick={() => {
               const app = document.getElementById('app')!
@@ -85,8 +153,8 @@ function Header() {
             <FolderOpen />
             Proiecte
           </button>
-          <button id="measure" title="Cote sufragerie">
-            <Ruler /> Cote
+          <button id="measure" aria-label="Cote" title="Cote din plan">
+            <ArrowLeftRight /> Cote
           </button>
           <button
             id="lockStudio"
@@ -96,7 +164,7 @@ function Header() {
             <LockKeyhole aria-hidden="true" />
             <span className="mobileText">Blochează</span>
           </button>
-          <button id="photo" title="Schița originală">
+          <button id="photo" aria-label="Schiță" title="Schița originală">
             <Map /> Schiță
           </button>
           <button id="full" title="Ecran complet">
@@ -173,7 +241,7 @@ function openProducts(room: string) {
   document.querySelector<HTMLDialogElement>('#roomList')!.showModal()
 }
 function Views() {
-  const { room, saved, layout, overview, showcase, three } = useStudio()
+  const { room, overview, japandi } = useStudio()
   return (
     <>
       <div id="viewDock">
@@ -198,15 +266,6 @@ function Views() {
             <option value="wash">Degajament</option>
             <option value="balcony">Balcon</option>
           </optgroup>
-          {!!saved.length && (
-            <optgroup label="Configurațiile mele">
-              {saved.map((o) => (
-                <option key={o.id} value={'saved:' + o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
           <optgroup label="Sufragerie · puncte de vedere">
             <option value="top">Plan de sus</option>
             <option value="1">De pe canapea spre TV</option>
@@ -224,15 +283,81 @@ function Views() {
           Produse
         </button>
       </div>
-      <div className={'bar ' + styles.layouts} id="livingStyle" hidden>
+      <div
+        className={'bar ' + styles.layouts}
+        id="livingStyle"
+        data-kitchen={japandi ? 'japandi' : 'classic'}
+      >
         <label>
           Amenajare <LayoutPicker id="livingLayout" />
         </label>
-        <button id="overview">
+        <button id="overview" hidden={room !== 'Sufragerie'}>
           {overview ? 'Intră în tur' : 'Vezi de sus'}
         </button>
         <span id="audioWarning" className={styles.warning} hidden />
       </div>
+    </>
+  )
+}
+function Survey() {
+  const { measuring, clickWalk, mode } = useStudio()
+  return (
+    <>
+      <svg id="surveyLine" aria-hidden="true">
+        <line stroke="white" strokeWidth="5" />
+        <line stroke="#105944" strokeWidth="2.5" />
+        <circle r="6" />
+        <circle r="6" />
+      </svg>
+      <div id="survey" hidden={!measuring}>
+        <Ruler />
+        <output id="distance" aria-live="polite" />
+        <button
+          onClick={() => commands.clearRuler()}
+          title="Măsurare nouă"
+          aria-label="Măsurare nouă"
+        >
+          <RotateCcw />
+        </button>
+        <button onClick={() => commands.ruler()} aria-label="Închide măsurarea">
+          <X />
+        </button>
+      </div>
+      {mode === 'walk' && clickWalk && !measuring && (
+        <button
+          id="leaveWalk"
+          title="Oprește mersul la clic"
+          onClick={() => commands.walkToggle()}
+        >
+          <MousePointer2 />
+          Mers la clic
+          <X />
+        </button>
+      )}
+      <div id="walkStatus" role="status" hidden />
+      <div id="walkTarget" hidden />
+      <dialog id="roomDimensions">
+        <div className="row">
+          <b>Cote din plan</b>
+          <button
+            aria-label="Închide"
+            onClick={() =>
+              document
+                .querySelector<HTMLDialogElement>('#roomDimensions')!
+                .close()
+            }
+          >
+            <X />
+          </button>
+        </div>
+        <p>Sufragerie · 340 × 535 cm</p>
+        <p>Dormitor · 340 × 344,5 cm</p>
+        <p>Bucătărie · 220 × 294 cm</p>
+        <p>Baie · 226 × 183,5 cm</p>
+        <p>Hol · 220 × 364 cm, inclusiv debara</p>
+        <p>Balcon · adâncime 130 cm</p>
+        <p>Folosește „Măsoară” pentru distanțe între puncte din model.</p>
+      </dialog>
     </>
   )
 }
@@ -274,6 +399,7 @@ function App() {
         </div>
         <div id="roomLinks" />
       </dialog>
+      <Survey />
       <EditorOverlay />
       <Editor />
     </>

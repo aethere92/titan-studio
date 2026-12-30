@@ -1,3 +1,4 @@
+import { survey } from './scene/survey.js'
 import { surfaces } from './scene/surfaces.js'
 import { commands, publish } from './ui/state'
 import './ui/App.tsx'
@@ -233,6 +234,34 @@ let mode = 'model',
   W,
   L,
   keys = new Set()
+let wallHeight = 0
+commands.height = (cm) => {
+  wallHeight = cm
+  publish({ wallHeight })
+  navigatorTools.reset()
+}
+const navigatorTools = survey({
+  scene,
+  stage,
+  exclude: [ground, sky],
+  valid,
+  camera: () => (mode === 'walk' ? eye : ortho),
+  position: () => ({ x: px, z: pz }),
+  move(x, z) {
+    px = x
+    pz = z
+    dirty = true
+  },
+  prepare() {
+    closeMenu()
+    if (showcase) leaveWow()
+    if (edit3d || app.classList.contains('browsing')) editor.close()
+    keys.clear()
+  },
+  refresh() {
+    dirty = true
+  },
+})
 function go(n) {
   let [, , x, z, a] = rooms[n]
   if (furnished && n === 0) {
@@ -280,6 +309,7 @@ let showcase = false,
   extended = false,
   overview = false
 function set(m) {
+  navigatorTools.reset()
   showcase = false
   overview = false
   $('views').hidden = true
@@ -356,6 +386,16 @@ decor.traverse((o) => {
     localLights.push({ o, detail: high.getObjectById(o.id) != null })
 })
 for (const { o } of localLights) decor.attach(o)
+function clipFrame(o, cut) {
+  const { bottom, height } = (o.userData.section ??= {
+    bottom: o.position.y - o.scale.y / 2,
+    height: o.scale.y,
+  })
+  o.visible = cut === null || cut > bottom + 0.001
+  o.scale.y =
+    cut === null ? height : Math.max(0.001, Math.min(height, cut - bottom))
+  o.position.y = bottom + o.scale.y / 2
+}
 function draw() {
   const inside = mode === 'walk' && px > 7.08 && pz > 3.71 && furnished
   const bed = mode === 'walk' && furnished && px < 3.4 && pz > 1.905
@@ -391,11 +431,7 @@ function draw() {
     ? 'Închide colecția WoW'
     : 'Vezi colecția WoW'
   $('viewDock').hidden = false
-  $('livingStyle').hidden =
-    !furnished ||
-    (!showcase &&
-      !overview &&
-      !(mode === 'walk' && px > 3.54 && px < 6.94 && pz < 5.35))
+  $('livingStyle').hidden = false
   const wet = mode === 'walk' && furnished && px < 3.4 && pz <= 1.905
   app.classList.toggle('wet', wet)
   $('wetBar').hidden = !wet
@@ -404,19 +440,6 @@ function draw() {
   $('bedbar').hidden = !bed
   $('kbar').hidden = !inside
   app.classList.toggle('kitchen', inside)
-  $('measure').hidden =
-    mode === 'walk' &&
-    !inside &&
-    !bed &&
-    !wet &&
-    !(px > 3.54 && px < 6.94 && pz < 5.35)
-  $('measure').title = wet
-    ? 'Cote baie și degajament'
-    : bed
-      ? 'Cote dormitor'
-      : inside
-        ? 'Cote bucătărie'
-        : 'Cote sufragerie'
   let walk = mode === 'walk',
     plan = mode === 'plan',
     cam = walk ? eye : ortho
@@ -487,11 +510,21 @@ function draw() {
   ceiling.visible = extra.visible = sky.visible = walk
   sky.position.copy(eye.position)
   ground.visible = !walk
-  for (let o of tall) o.visible = walk
-  for (let o of frames) o.visible = !plan
+  // The cut height changes the displayed section only.
+  const cut = mode === 'model' && wallHeight ? wallHeight / 100 : null
+  for (const o of tall) {
+    o.visible = walk || cut > 2.1
+    o.scale.y = cut ? Math.max(0.001, cut - 2.1) : 0.5
+    o.position.y = 2.1 + o.scale.y / 2
+  }
+  for (const frame of frames) {
+    frame.visible = !plan
+    for (const o of frame.children) clipFrame(o, cut)
+  }
+  for (const o of scene.children) if (o.userData.opening) clipFrame(o, cut)
   for (let o of scene.children)
     if (o.userData.jamb)
-      ((o.scale.y = walk ? 2.1 : plan ? 0.12 : 0.76),
+      ((o.scale.y = walk ? 2.1 : plan ? 0.12 : cut ? Math.min(cut, 2.1) : 0.76),
         (o.position.y = o.scale.y / 2))
   for (let { o, side, height } of walls) {
     let back = {
@@ -504,7 +537,7 @@ function draw() {
       ? height
       : plan
         ? 0.14
-        : Math.min(height, back > 0.12 ? H : side ? 0.81 : 0.91)
+        : Math.min(height, cut ?? (back > 0.12 ? H : side ? 0.81 : 0.91))
     o.scale.y = h
     o.position.y = h / 2
   }
@@ -534,7 +567,8 @@ function draw() {
   if (walk && !compact && r.extensions.has('EXT_color_buffer_float'))
     renderInside(scene, cam)
   else r.render(scene, cam)
-  $('labels').hidden = overview || walk || !labels
+  navigatorTools.render()
+  $('labels').hidden = navigatorTools.measuring || overview || walk || !labels
   if (!walk) {
     let boxes = []
     rooms.forEach(([name, area, x, z], i) => {
@@ -628,6 +662,7 @@ function valid(x, z) {
   )
 }
 map.onclick = (e) => {
+  navigatorTools.stop()
   let x = (((e.offsetX - 10) * 300) / (map.clientWidth - 20) - 11) / 30,
     z = (((e.offsetY - 10) * 230) / (map.clientHeight - 20) - 14) / 30
   if (valid(x, z)) {
@@ -670,7 +705,10 @@ function rotateView(x, y, touch) {
 }
 stage.onpointerdown = (e) => {
   tapStart =
-    e.pointerType === 'touch' &&
+    e.button === 0 &&
+    (e.pointerType === 'touch' ||
+      navigatorTools.measuring ||
+      (mode === 'walk' && navigatorTools.walking)) &&
     !points.size &&
     !app.classList.contains('controlsOpen') &&
     !app.classList.contains('browsing')
@@ -683,7 +721,16 @@ stage.onpointerdown = (e) => {
 }
 stage.onpointermove = (e) => {
   let p = points.get(e.pointerId)
-  if (!p) return
+  if (!p) return navigatorTools.hover(e)
+  if (
+    navigatorTools.placing &&
+    points.size === 1 &&
+    tapStart &&
+    e.pointerType === 'touch'
+  ) {
+    navigatorTools.hover(e)
+    return
+  }
   if (tapStart && Math.hypot(e.x - tapStart.x, e.y - tapStart.y) > 8)
     tapStart = null
   let d = points.size === 2 ? dist() : 0
@@ -710,6 +757,14 @@ stage.onlostpointercapture =
       if (tapStart?.pointerId === e.pointerId) {
         const tap = tapStart
         tapStart = null
+        if (
+          e.type === 'pointerup' &&
+          (navigatorTools.measuring ||
+            (mode === 'walk' && navigatorTools.walking && !showcase))
+        ) {
+          navigatorTools.tap(e)
+          return
+        }
         if (
           furnished &&
           !showcase &&
@@ -763,7 +818,14 @@ $('full').onclick = async () => {
   }
 }
 window.onkeydown = (e) => {
-  if ($('roomList').open) return
+  if (document.querySelector('dialog[open]')) return
+  if (
+    e.key === 'Escape' &&
+    (navigatorTools.measuring || navigatorTools.moving)
+  ) {
+    navigatorTools.reset()
+    return
+  }
   if (edit3d && !document.querySelector('dialog[open]') && editor.keydown(e))
     return
   if (
@@ -815,6 +877,16 @@ let last = 0
 function loop(now) {
   let dt = Math.min(0.04, (now - last) / 1000)
   last = now
+  if (navigatorTools.moving) {
+    if (
+      mode !== 'walk' ||
+      keys.size ||
+      edit3d ||
+      document.querySelector('dialog[open]')
+    )
+      navigatorTools.stop()
+    else navigatorTools.step(dt)
+  }
   if (mode === 'walk' && keys.size && !showcase && !editor.dragging) {
     let k = (a) => Number(keys.has(a))
     heading += (k('ArrowLeft') - k('ArrowRight')) * dt * 1.7
@@ -1033,6 +1105,8 @@ function switchLayout(id) {
   dirty = true
 }
 commands.layout = (id) => {
+  if (!furnished) toggleFurniture()
+  navigatorTools.reset()
   if (showcase) leaveWow()
   commands.preset(id)
   if (mode === 'walk' && !valid(px, pz)) visit(3)
@@ -1160,13 +1234,16 @@ $('kd').onclick = () => {
 
 $('measure').onclick = () =>
   $(
-    mode === 'walk' && px < 3.4
-      ? pz <= 1.905
-        ? 'wetPlan'
-        : 'bedplan'
-      : mode === 'walk' && px > 7.08 && pz > 3.71
-        ? 'kplan'
-        : 'measurements',
+    (mode !== 'walk' && !overview) ||
+      (mode === 'walk' && ((pz > 5.5 && px < 7) || (px > 7 && pz <= 3.71)))
+      ? 'roomDimensions'
+      : mode === 'walk' && px < 3.4
+        ? pz <= 1.905
+          ? 'wetPlan'
+          : 'bedplan'
+        : mode === 'walk' && px > 7.08 && pz > 3.71
+          ? 'kplan'
+          : 'measurements',
   ).showModal()
 $('doorSide').onclick = () => {
   const dx = rightDoor ? 0.8 : -0.8
@@ -1219,13 +1296,16 @@ function changeFinish(value) {
 function styleKitchen(on) {
   japandi = on
   kitchen.style(on)
-  $('kitchenStyle').value = on ? 'japandi' : 'classic'
+  publish({ japandi: on })
   dirty = true
 }
-$('kitchenStyle').onchange = () => {
-  styleKitchen($('kitchenStyle').value === 'japandi')
+commands.kitchenStyle = (on) => {
+  if (!furnished) toggleFurniture()
+  navigatorTools.reset()
+  styleKitchen(on)
   changeFinish(japandi ? 2 : 0)
-  jumpKitchen(5)
+  editor.settingsChanged()
+  if (mode === 'walk' && !edit3d && angleIndex === 0 && on) jumpKitchen(5)
   closeMenu()
 }
 let restoring = false
@@ -1259,6 +1339,7 @@ function restoreSettings(o) {
 registerCatalogue(decor, items, movable)
 $('lockStudio').onclick = () => location.reload()
 $('addFurniture').onclick = () => {
+  navigatorTools.reset()
   if (edit3d) return editor.catalog()
   closeMenu()
   $('app').classList.add('browsing')
@@ -1297,6 +1378,7 @@ const editor = setupEditor({
     else go({ living: 1, bed: 0, hall: 4, bath: 3, balcony: 5 }[zone])
   },
   enter() {
+    navigatorTools.reset()
     edit3d = true
     closeMenu()
     app.classList.add('editing')
@@ -1363,12 +1445,11 @@ commands.perspective = (v) => {
   closeMenu()
   if (!v) return
   if (v.startsWith('saved:')) {
+    navigatorTools.reset()
     if (!furnished) toggleFurniture()
     leaveWow()
     editor.choose(v.slice(6))
-    if (mode === 'walk') {
-      if (!valid(px, pz)) visit(3)
-    } else showRoom()
+    if (mode === 'walk' && !valid(px, pz)) visit(3)
     return
   }
   if (v === 'apt' || v === 'plan') {

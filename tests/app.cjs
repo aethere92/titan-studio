@@ -101,7 +101,7 @@ const { chromium } = require('playwright-core'),
     await page.waitForSelector('form button')
     await page.waitForLoadState()
     await unlock()
-    await page.selectOption('#quickView', 'saved:' + saved)
+    await page.selectOption('#livingLayout', saved)
     await click('#editHome')
     await click('[data-tab=surfaces]')
     await page.waitForSelector('[data-finish=walnut][aria-pressed=true]')

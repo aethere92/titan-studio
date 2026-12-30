@@ -31,6 +31,7 @@ npm test
 node tests/catalog.cjs
 node tests/sharing.cjs
 node tests/transition.cjs
+node tests/navigation.cjs
 node tests/mobile.cjs
 node tests/mobile-controls.cjs
 ```
@@ -73,10 +74,18 @@ Mobilier deschide catalogul. Poți căuta după model sau dimensiuni și filtra 
 
 Turul virtual începe în sufragerie. Pe telefon, deschide meniul din stânga sus. Rotița sau gestul de apropiere cu două degete schimbă unghiul vizual între 38 și 108 grade. În Instrumente găsești mobilierul, biroul, ușa balconului și comenzile pentru biblioteci.
 
-În bucătărie, schimbă între Clasică și Japandi · Stejar în meniul camerei. Ambele păstrează electrocasnicele și culoarul dintre blaturi. Blatul se poate schimba și separat.
+„Amenajare” este același selector în fiecare cameră. Preseturile sufrageriei păstrează bucătăria și finisajele. Înainte de a înlocui pozițiile modificate ale pieselor din preset, aplicația cere confirmarea. Alegerea unei amenajări salvate încarcă proiectul complet. În bucătărie poți alege Clasică sau Japandi · Stejar. Ambele păstrează electrocasnicele și culoarul dintre blaturi. Blatul se poate schimba și separat.
 
 Finisajele includ 24 de mostre de parchet, 24 de gresie, 28 de faianță și 28 de vopsea. În Finisaje atinge podeaua sau un perete. Lista permite alegerea suprafețelor mascate de piese. Nordul corespunde părții de sus a planului. Aceeași alegere se aplică segmentelor coplanare ale peretelui din camera aleasă. Materialele sunt simulări. La rotirea liberă, verificarea coliziunilor și alinierea folosesc dreptunghiul exterior paralel cu axele planului.
 
+
+## Deplasare și măsurare
+
+În Tur virtual, activează „Mers la clic” și alege o zonă liberă a podelei. Deplasarea ocolește obstacolele din plan. Esc sau tastele de deplasare opresc traseul. Pe telefon, dezactivează mersul la clic înainte să selectezi mobilierul prin atingere.
+
+„Măsoară” este disponibil în toate cele trei moduri. Alege primul punct, mută cursorul sau glisează cu degetul pentru a vedea distanța, apoi fixează al doilea punct. Rezultatul include lungimea segmentului în spațiu, distanța în plan și diferența de nivel. O nouă apăsare începe următoarea măsurătoare. Închide cu X sau Esc. Punctele se fixează pe suprafețele vizibile, inclusiv pe mobilier. Distanțele descriu geometria afișată în model. Verifică dimensiunile reale înainte de comenzi.
+
+În Model 3D, „Pereți” reglează înălțimea vizibilă între 10 și 260 cm. Butonul de resetare reactivează modul automat în funcție de unghiul camerei. Reglajul este local vizual și nu schimbă construcția, turul virtual sau amenajările salvate.
 
 ## Mobilier și verificări mobile
 
