@@ -51,7 +51,7 @@ async function test(browser, mobile) {
     const moved = await items()
     assert.deepEqual(moved.map(i => i.x), before.map((i, k) => i.x + Number(k < 2)))
     await p.keyboard.press('Control+z')
-    await p.waitForTimeout(500)
+    await p.waitForFunction(x => JSON.parse(localStorage.getItem('titan-studio.v3')).variants[0].design.items[0].x === x, before[0].x)
     assert.deepEqual((await items()).map(i => i.x), before.map(i => i.x))
     if (!mobile) {
       const { x, y, width, height } = await table.boundingBox()
@@ -59,7 +59,7 @@ async function test(browser, mobile) {
       await p.mouse.down()
       await p.mouse.move(x + width / 2 + 26, y + height / 2 + 38, { steps: 4 })
       await p.mouse.up()
-      await p.waitForTimeout(500)
+      await p.waitForFunction(x => JSON.parse(localStorage.getItem('titan-studio.v3')).variants[0].design.items[0].x !== x, before[0].x)
       const after = await items()
       for (const axis of ['x', 'y']) {
         assert.notEqual(after[1][axis], before[1][axis])
@@ -114,7 +114,7 @@ async function test(browser, mobile) {
       await p.mouse.down()
       await p.mouse.move(cx - 182, cy + 61, { steps: 5 })
       await p.mouse.up()
-      await p.waitForTimeout(500)
+      await p.waitForFunction(x => JSON.parse(localStorage.getItem('titan-studio.v3')).variants[0].design.items[0].x !== x, before[0].x)
       const after = await items()
       for (const axis of ['x', 'y']) {
         assert.notEqual(after[1][axis], before[1][axis])
