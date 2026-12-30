@@ -38,7 +38,12 @@ export function follow(p: Point, path: Point[], dist: number, obs: Poly[]): { at
     if (!(d > 0.5)) { path = path.slice(1); continue }
     const k = Math.min(1, dist / d), next = { x: at.x + (t.x - at.x) * k, y: at.y + (t.y - at.y) * k }
     if (clearance(next, obs) < RADIUS - 25 && clearance(next, obs) <= clearance(at, obs)) return { at, path: [] }
-    at = next; dist -= d * k
+    // A partial segment uses the entire frame budget. Recomputing d * k
+    // can leave a positive remainder too small to advance the next step.
+    if (dist < d) return { at: next, path }
+    at = t
+    path = path.slice(1)
+    dist -= d
   }
   return { at, path }
 }

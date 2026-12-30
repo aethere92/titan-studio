@@ -102,3 +102,10 @@ describe('tur', () => {
 it('fiecare produs are imagine în catalog (npm run thumbs)', () => {
   for (const p of products) expect(existsSync(`public/thumbs/${p.id}.webp`), p.id).toBe(true)
 })
+
+it('a partial walking step consumes the frame even when its size rounds down to zero', () => {
+  const start = { x: 0, y: 0 }, path = [{ x: 100, y: 0 }, { x: 100, y: 100 }]
+  expect(follow(start, path, Number.MIN_VALUE, [])).toEqual({ at: start, path })
+  expect(follow(start, path, 100, [])).toEqual({ at: path[0], path: [path[1]] })
+  expect(follow(start, path, 125, [])).toEqual({ at: { x: 100, y: 25 }, path: [path[1]] })
+})
