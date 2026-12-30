@@ -1,409 +1,113 @@
-import './Survey.css'
-import { useStudio, commands } from './state'
-import styles from './Navigation.module.css'
-import { createRoot } from 'react-dom/client'
-import { useSyncExternalStore } from 'react'
-import { createPortal, flushSync } from 'react-dom'
-import {
-  Box,
-  Cuboid,
-  Scan,
-  Footprints,
-  Map,
-  Maximize,
-  Menu,
-  X,
-  LockKeyhole,
-  FolderOpen,
-  PaintRoller,
-  Sofa,
-  PencilRuler,
-  Ruler,
-  MousePointer2,
-  ArrowLeftRight,
-  BrickWall,
-  RotateCcw,
-} from 'lucide-react'
-import { LayoutPicker } from './LayoutPicker'
-import { Editor, EditorOverlay } from './Editor'
-const touchLayout = matchMedia('(max-width:820px),(pointer:coarse)')
-function subscribeLayout(change: () => void) {
-  touchLayout.addEventListener('change', change)
-  return () => touchLayout.removeEventListener('change', change)
-}
-function WallControl() {
-  const { wallHeight } = useStudio()
-  const mobile = useSyncExternalStore(
-    subscribeLayout,
-    () => touchLayout.matches,
-  )
-  const control = (
-    <div id="wallControl" title="Înălțimea vizibilă a pereților">
-      <BrickWall />
-      <span>Pereți · {wallHeight ? wallHeight + ' cm' : 'Auto'}</span>
-      <input
-        aria-label="Înălțime vizibilă pereți (cm)"
-        id="wallHeight"
-        type="range"
-        min="10"
-        max="260"
-        step="5"
-        value={wallHeight || 90}
-        onChange={(e) => commands.height(Number(e.target.value))}
-      />
-      <button
-        type="button"
-        aria-label="Pereți automați"
-        onClick={() => commands.height(0)}
-      >
-        <RotateCcw />
-      </button>
-    </div>
-  )
-  return mobile
-    ? createPortal(control, document.getElementById('app')!)
-    : control
-}
-function Header() {
-  const { mode, room, field, clickWalk, measuring } = useStudio()
+import { Tooltip } from 'radix-ui'
+import { ArmchairIcon, LayoutTemplate, PaintRoller, Ruler } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { PlanView } from '../plan/PlanView'
+import { decode, linkCode } from '../state/share'
+import { duplicateItem, patchItem, receive, redo, removeItem, rotateItem, design, nudge, select, toast, undo, useSelected, useStore, type Panel } from '../state/store'
+import { ensureStanding, setFly } from '../state/teleport'
+import { CatalogPanel } from './CatalogPanel'
+import { DimsPanel } from './DimsPanel'
+import { FinishesPanel } from './FinishesPanel'
+import { Inspector } from './Inspector'
+import { Joystick } from './Joystick'
+import { SetupsPanel } from './SetupsPanel'
+import { StageTools } from './StageTools'
+import { TourHelp } from './TourHelp'
+import { IncomingBar, TopBar } from './TopBar'
+import { cx } from './kit'
+import { isPhone, useStage } from './responsive'
+import s from './App.module.css'
+
+const load3D = () => import('../scene/SceneView')
+const SceneView = lazy(load3D)
+
+const tabs: { id: Exclude<Panel, null>; label: string; icon: typeof Ruler }[] = [
+  { id: 'setups', label: 'Amenajări', icon: LayoutTemplate }, { id: 'catalog', label: 'Obiecte', icon: ArmchairIcon }, { id: 'finishes', label: 'Finisaje', icon: PaintRoller }, { id: 'dims', label: 'Dimensiuni', icon: Ruler },
+]
+
+export function App() {
+  const view = useStore((v) => v.view), panel = useStore((v) => v.panel), splitWalk = useStore((v) => v.splitWalk), room = useStore((v) => v.room)
+  const selected = useSelected(), incoming = useStore((v) => v.incoming)
+  const [seen3d, setSeen] = useState(false)
+  const stage = useStage(), with3d = stage.scene, walking = view === 'walk' || (view === 'split' && splitWalk)
+  useEffect(() => { if (with3d) setSeen(true) }, [with3d])
+  // Opened straight on the plan, the 3D engine arrives while the browser is idle.
+  useEffect(() => { const t = setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(() => void load3D()) : void load3D()), 600); return () => clearTimeout(t) }, [])
+  useEffect(() => { if (walking) ensureStanding(room); else setFly(false) }, [walking]) // eslint-disable-line
+  useEffect(() => {
+    const open = () => {
+      const code = linkCode(location.hash); if (!code) return
+      decode(code).then(receive, () => toast('Linkul este incomplet sau deteriorat. Cere-l din nou.')).finally(() => history.replaceState(null, '', location.pathname + location.search))
+    }
+    open(); addEventListener('hashchange', open); return () => removeEventListener('hashchange', open)
+  }, [])
+  useShortcuts(walking && view === 'walk')
+
   return (
-    <>
-      <header>
-        <div className="brand row">
-          <span>
-            <Box />
-          </span>
-          <div>
-            Titan Studio<small>2 camere · Nemobilat</small>
-          </div>
-        </div>
-        <div className="sceneTools">
-          <button
-            id="ruler"
-            aria-pressed={measuring}
-            title="Măsoară între două puncte"
-            onClick={() => commands.ruler()}
-          >
-            <Ruler /> Măsoară
-          </button>
-          {mode === 'walk' && (
-            <button
-              id="clickWalk"
-              title="Mergi la punctul ales pe podea"
-              aria-pressed={clickWalk}
-              onClick={() => commands.walkToggle()}
-            >
-              <MousePointer2 />
-              Mers la clic
-            </button>
-          )}
-          {mode === 'model' && <WallControl />}
-        </div>
-        <nav>
-          <button id="model" className={mode === 'model' ? 'active' : ''}>
-            <Cuboid />
-            Model 3D
-          </button>
-          <button id="plan" className={mode === 'plan' ? 'active' : ''}>
-            <Scan />
-            Plan 2D
-          </button>
-          <button id="walk" className={mode === 'walk' ? 'active' : ''}>
-            <Footprints />
-            Tur virtual
-          </button>
+    <Tooltip.Provider delayDuration={350}>
+      <div className={s.app} data-panel={panel ?? undefined} data-selected={selected ? '' : undefined}>
+        <TopBar />
+        {incoming && <IncomingBar />}
+        <nav className={s.rail} aria-label="Instrumente">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" aria-pressed={panel === id} onClick={() => openPanel(panel === id ? null : id)}><Icon /><span>{label}</span></button>
+          ))}
         </nav>
-        <div className="bar">
-          <button
-            id="finishes"
-            aria-label="Finisaje"
-            title="Finisaje"
-            onClick={() => {
-              const app = document.getElementById('app')!
-              if (!app.classList.contains('editing'))
-                document.getElementById('editHome')!.click()
-              if (app.classList.contains('folded'))
-                document.getElementById('foldEdit')!.click()
-              commands.tool('surfaces', room)
-            }}
-          >
-            <PaintRoller /> Finisaje
-          </button>
-          <button id="addFurniture" aria-label="Mobilier" title="Mobilier">
-            <Sofa aria-hidden="true" />
-            Mobilier
-          </button>
-          <button id="editHome" aria-label="Editează" title="Editează">
-            <PencilRuler />
-            <span id="editAction">Editează</span>
-          </button>
-          <button
-            id="projects"
-            aria-label="Proiecte"
-            title="Salvează și distribuie"
-            onClick={() => {
-              const app = document.getElementById('app')!
-              if (!app.classList.contains('editing'))
-                document.getElementById('editHome')!.click()
-              if (app.classList.contains('folded'))
-                document.getElementById('foldEdit')!.click()
-              commands.tool('save', room)
-            }}
-          >
-            <FolderOpen />
-            Proiecte
-          </button>
-          <button id="measure" aria-label="Cote" title="Cote din plan">
-            <ArrowLeftRight /> Cote
-          </button>
-          <button
-            id="lockStudio"
-            title="Blochează aplicația"
-            aria-label="Blochează"
-          >
-            <LockKeyhole aria-hidden="true" />
-            <span className="mobileText">Blochează</span>
-          </button>
-          <button id="photo" aria-label="Schiță" title="Schița originală">
-            <Map /> Schiță
-          </button>
-          <button id="full" title="Ecran complet">
-            <Maximize />
-            <span className="mobileText">Ecran complet</span>
-          </button>
-        </div>
-      </header>
-      <div id="fieldControl" hidden={mode !== 'walk'}>
-        <label>
-          Unghi vizual · {field}°
-          <input
-            id="fov"
-            type="range"
-            min="38"
-            max="108"
-            value={field}
-            onChange={(e) => commands.fov(Number(e.target.value))}
-          />
-        </label>
-        <button
-          onClick={() => commands.fov(76)}
-          aria-label="Resetează unghiul vizual la 76°"
-        >
-          <RotateCcw aria-hidden="true" />
-          76°
-        </button>
+        {panel && !(selected && isPhone()) && (
+          <aside data-drawer className={s.panel} aria-label={tabs.find((t) => t.id === panel)!.label}>
+            {panel === 'setups' ? <SetupsPanel /> : panel === 'catalog' ? <CatalogPanel /> : panel === 'finishes' ? <FinishesPanel /> : <DimsPanel />}
+          </aside>
+        )}
+        <main data-stage={stage.split ? 'split' : undefined} className={cx(s.stage, stage.split && s.split)} onContextMenu={(e) => e.preventDefault()}>
+          {stage.plan && <section className={s.pane} aria-label="Plan 2D"><PlanView /></section>}
+          {(with3d || seen3d) && (
+            <section className={s.pane} hidden={!with3d} aria-label={walking ? 'Tur virtual' : 'Vedere 3D'}>
+              <Suspense fallback={<p className={s.loading}>Se pregătește vederea 3D…</p>}><SceneView active={with3d} /></Suspense>
+              {walking && <><Joystick /><TourHelp /></>}
+            </section>
+          )}
+          <StageTools />
+          <Toast />
+        </main>
+        {selected && <Inspector item={selected} />}
       </div>
-    </>
+    </Tooltip.Provider>
   )
 }
-function openProducts(room: string) {
-  const all = Array.from(
-    document.querySelectorAll<HTMLAnchorElement>(
-      '#products a,#wetPlan a,#bedshop a,#kplan a',
-    ),
-  )
-  const groups: Record<string, number[]> = {
-    Sufragerie: [0, 1, 2, 3, 4, 5],
-    Baie: [6, 7, 8, 9],
-    Degajament: [10, 11],
-    Dormitor: Array.from({ length: 23 }, (_, i) => i + 12),
-    Bucătărie: [35, 36, 37, 38, 39, 40],
-  }
-  groups['Hol'] = [10, 11]
-  groups['Balcon'] = []
-  const host = document.getElementById('roomLinks')!
-  host.replaceChildren()
-  document.getElementById('roomTitle')!.textContent =
-    'Repere de cumpărare · ' + room
-  const rooms =
-    room === 'Apartament'
-      ? Object.keys(groups).filter((r) => r !== 'Hol')
-      : [room]
-  for (const r of rooms) {
-    if (room === 'Apartament') {
-      const h = document.createElement('h3')
-      h.textContent = r
-      host.append(h)
+
+/** Dimensions are explained on the plan, so that panel brings the plan along. */
+function openPanel(panel: Panel) {
+  const { view } = useStore.getState()
+  useStore.setState({ panel, ...(panel === 'dims' ? { room: null, view: view === '3d' || view === 'walk' ? 'plan' as const : view } : {}) })
+  if (panel) select(null)
+}
+
+function Toast() {
+  const t = useStore((v) => v.toast)
+  useEffect(() => { if (!t) return; const id = setTimeout(() => useStore.setState({ toast: null }), 3800); return () => clearTimeout(id) }, [t])
+  return <div className={s.toastHost} role="status">{t && <p key={t.key} className={s.toast}>{t.text}</p>}</div>
+}
+
+function useShortcuts(walking: boolean) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input,textarea,[role=menu],[role=dialog]')) return
+      const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
+      if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
+      if (mod && key === 'y') { e.preventDefault(); redo(); return }
+      const id = useStore.getState().selected
+      if (key === 'escape') { useStore.setState({ measuring: false }); select(null); return }
+      if (!id) return
+      if (mod && key === 'd') { e.preventDefault(); duplicateItem(id); return }
+      if (mod) return
+      if (key === 'delete' || key === 'backspace') { e.preventDefault(); removeItem(id) }
+      else if (key === 'r') rotateItem(id, e.shiftKey ? -15 : 15)
+      else if (!walking && key.startsWith('arrow')) {
+        e.preventDefault()
+        const step = e.altKey ? 1 : e.shiftKey ? 100 : 10, i = design().items.find((x) => x.id === id)
+        if (i) nudge(() => patchItem(id, { x: i.x + (key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0), y: i.y + (key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0) }))
+      }
     }
-    if (r === 'Hol') host.append('ALBERT · etajeră existentă. În degajament:')
-    if (r === 'Balcon')
-      host.append(
-        'Sky-Watcher Classic 200P · telescop existent. Mobilierul de balcon este orientativ.',
-      )
-    for (const id of groups[r] || []) {
-      const a = all[id]
-      if (!a) continue
-      const link = a.cloneNode(true) as HTMLAnchorElement
-      link.rel = 'noopener noreferrer'
-      host.append(link)
-    }
-  }
-  document.querySelector<HTMLDialogElement>('#roomList')!.showModal()
+    addEventListener('keydown', on); return () => removeEventListener('keydown', on)
+  }, [walking])
 }
-function Views() {
-  const { room, overview, japandi } = useStudio()
-  return (
-    <>
-      <div id="viewDock">
-        <strong>{room}</strong>
-        <span id="userPlan" hidden></span>
-        <select
-          id="quickView"
-          value=""
-          onChange={(e) => {
-            commands.perspective(e.target.value)
-            e.target.blur()
-          }}
-          aria-label="Schimbă perspectiva"
-        >
-          <option value="">Schimbă vederea</option>
-          <optgroup label="Camere">
-            <option value="3">Sufragerie</option>
-            <option value="bed">Dormitor</option>
-            <option value="kit">Bucătărie</option>
-            <option value="bath">Baie</option>
-            <option value="hall">Hol</option>
-            <option value="wash">Degajament</option>
-            <option value="balcony">Balcon</option>
-          </optgroup>
-          <optgroup label="Sufragerie · puncte de vedere">
-            <option value="top">Plan de sus</option>
-            <option value="1">De pe canapea spre TV</option>
-            <option value="0">Spre colțar</option>
-            <option value="2">Birou</option>
-            <option value="wow">Detaliu · colecția WoW</option>
-          </optgroup>
-          <optgroup label="Alte detalii">
-            <option value="4">Hol · ALBERT</option>
-            <option value="5">Balcon · telescop</option>
-            <option value="6">Biblioteca îngustă</option>
-          </optgroup>
-        </select>
-        <button id="roomProducts" onClick={() => openProducts(room)}>
-          Produse
-        </button>
-      </div>
-      <div
-        className={'bar ' + styles.layouts}
-        id="livingStyle"
-        data-kitchen={japandi ? 'japandi' : 'classic'}
-      >
-        <label>
-          Amenajare <LayoutPicker id="livingLayout" />
-        </label>
-        <button id="overview" hidden={room !== 'Sufragerie'}>
-          {overview ? 'Intră în tur' : 'Vezi de sus'}
-        </button>
-        <span id="audioWarning" className={styles.warning} hidden />
-      </div>
-    </>
-  )
-}
-function Survey() {
-  const { measuring, clickWalk, mode } = useStudio()
-  return (
-    <>
-      <svg id="surveyLine" aria-hidden="true">
-        <line stroke="white" strokeWidth="5" />
-        <line stroke="#105944" strokeWidth="2.5" />
-        <circle r="6" />
-        <circle r="6" />
-      </svg>
-      <div id="survey" hidden={!measuring}>
-        <Ruler />
-        <output id="distance" aria-live="polite" />
-        <button
-          onClick={() => commands.clearRuler()}
-          title="Măsurare nouă"
-          aria-label="Măsurare nouă"
-        >
-          <RotateCcw />
-        </button>
-        <button onClick={() => commands.ruler()} aria-label="Închide măsurarea">
-          <X />
-        </button>
-      </div>
-      {mode === 'walk' && clickWalk && !measuring && (
-        <button
-          id="leaveWalk"
-          title="Oprește mersul la clic"
-          onClick={() => commands.walkToggle()}
-        >
-          <MousePointer2 />
-          Mers la clic
-          <X />
-        </button>
-      )}
-      <div id="walkStatus" role="status" hidden />
-      <div id="walkTarget" hidden />
-      <dialog id="roomDimensions">
-        <div className="row">
-          <b>Cote din plan</b>
-          <button
-            aria-label="Închide"
-            onClick={() =>
-              document
-                .querySelector<HTMLDialogElement>('#roomDimensions')!
-                .close()
-            }
-          >
-            <X />
-          </button>
-        </div>
-        <p>Sufragerie · 340 × 535 cm</p>
-        <p>Dormitor · 340 × 344,5 cm</p>
-        <p>Bucătărie · 220 × 294 cm</p>
-        <p>Baie · 226 × 183,5 cm</p>
-        <p>Hol · 220 × 364 cm, inclusiv debara</p>
-        <p>Balcon · adâncime 130 cm</p>
-        <p>Folosește „Măsoară” pentru distanțe între puncte din model.</p>
-      </dialog>
-    </>
-  )
-}
-function App() {
-  return (
-    <>
-      <button
-        id="openMenu"
-        aria-label="Meniu camere și setări"
-        aria-controls="controls"
-        aria-expanded="false"
-        onClick={(e) => {
-          const open = document
-            .getElementById('app')!
-            .classList.toggle('controlsOpen')
-          e.currentTarget.setAttribute('aria-expanded', String(open))
-          if (open) document.getElementById('controls')!.scrollTop = 0
-        }}
-      >
-        <Menu aria-hidden="true" className="menuIcon" />
-        <X aria-hidden="true" className="closeIcon" />
-        {useStudio().room}
-      </button>
-      <div id="controls">
-        <Header />
-        <Views />
-        <div id="extras" />
-      </div>
-      <dialog id="roomList">
-        <div className="row">
-          <b id="roomTitle" />
-          <button
-            onClick={() =>
-              document.querySelector<HTMLDialogElement>('#roomList')?.close()
-            }
-          >
-            Închide
-          </button>
-        </div>
-        <div id="roomLinks" />
-      </dialog>
-      <Survey />
-      <EditorOverlay />
-      <Editor />
-    </>
-  )
-}
-const root = createRoot(document.getElementById('studio-ui')!)
-flushSync(() => root.render(<App />))

@@ -1,96 +1,41 @@
 # Titan Studio
 
-Editor de apartament pentru desktop și mobil. Interfața principală este construită în React și TypeScript. Three.js gestionează geometria și navigarea. Aplicația rulează în browser, fără serviciu de autentificare sau bază de date.
-
-## Pe un alt calculator
-
-Instalează Git, Node.js 24 și npm. Rulează comenzile într-un terminal.
+Planul apartamentului în 2D, 3D și tur virtual, cu editor de mobilier și variante partajabile prin link.
 
 ```sh
-git clone https://github.com/aethere92/titan-studio.git
-cd titan-studio
 npm ci
-npm start
+npm run dev        # dezvoltare
+npm run build      # dist/, site static
+npm run preview    # versiunea construită, mai rapidă decât dev
+npm test           # geometrie, așezare, partajare
+npm run test:e2e   # aplicația reală în Edge; cere „npm run preview -- --port 4179” pornit
+node e2e/gpu.mjs   # cadre pe secundă pe placa video; --soft fără ea
+node e2e/load.mjs  # timpi de încărcare
+npm run thumbs     # reface imaginile din catalog după schimbarea produselor sau modelelor
 ```
 
-Deschide `private/studio.html` în Edge sau Chrome. Repetă `npm start` după schimbările de cod și reîncarcă pagina. Aceasta este o copie pentru dezvoltare, fără parolă sau partajare prin link. Poți importa și exporta proiecte JSON. Comanda `git pull --ff-only` aduce actualizările de pe GitHub. Dacă se schimbă dependențele, repetă `npm ci`.
+Folosește Node.js 24. Pe un calculator nou, clonează proiectul cu `git clone https://github.com/aethere92/titan-studio.git` și intră în folderul `titan-studio` înainte de comenzile de mai sus.
 
 ## Publicare pe GitHub Pages
 
-[Site](https://aethere92.github.io/titan-studio/) · [Publicări](https://github.com/aethere92/titan-studio/actions/workflows/pages.yml) · [Secrete Actions](https://github.com/aethere92/titan-studio/settings/secrets/actions)
+[Aplicația](https://aethere92.github.io/titan-studio/) se publică la fiecare push pe `main`. [GitHub Actions](https://github.com/aethere92/titan-studio/actions/workflows/pages.yml) rulează testele, verifică TypeScript și generează pachetul cu `npm run build:pages`. Numai fișierul criptat din `private/pages-build/` ajunge pe Pages. Compilarea obișnuită din `dist/` rămâne pentru dezvoltare, fără parolă.
 
-La fiecare push pe main, GitHub Actions instalează dependențele, verifică dimensiunile catalogului și tipurile TypeScript, compilează și criptează aplicația. GitHub Pages primește numai conținutul directorului dist. Configurarea este în `.github/workflows/pages.yml`. În Settings → Pages, sursa trebuie să fie GitHub Actions. Verifică schimbările de cod înainte de integrarea pe main, mai ales scripturile de build care au acces la secret.
+Pentru schimbarea parolei actualizează secretul [STUDIO_PASSWORD](https://github.com/aethere92/titan-studio/settings/secrets/actions) cu minimum 16 caractere și pornește din nou workflow-ul pe main. Nu pune parola în cod. Pentru a testa publicarea local poți folosi o parolă de test în `private/password.txt`, apoi `npm run build:pages` și `npm run test:pages` cu Microsoft Edge. Aceste teste nu cer un server.
 
-Pentru a schimba parola, actualizează secretul de repository `STUDIO_PASSWORD` din Settings → Secrets and variables → Actions. Folosește o parolă unică de minimum 16 caractere. Apoi mergi la Actions → Titan Studio Pages → Run workflow și alege main. Modificarea secretului singură nu declanșează un build. Dacă lipsește, publicarea se oprește. Parola nu se descarcă prin Git. Trimite parola separat, printr-un canal privat.
+Repo-ul este public. Oricine poate vedea sursele, planul și resursele și poate rula aplicația local. Parola protejează pagina publicată și variantele trimise prin link de pe site. Schimbarea ei face linkurile criptate anterioare incompatibile cu noua publicare. Exporturile JSON și datele din browser sunt necriptate.
 
-## Teste locale
+## Structură
 
-```sh
-npm run build
-npm test
-node tests/catalog.cjs
-node tests/sharing.cjs
-node tests/transition.cjs
-node tests/navigation.cjs
-node tests/mobile.cjs
-node tests/mobile-controls.cjs
-```
+- `src/model`: casa și regulile, fără interfață. `sketch.ts` este singurul loc cu cotele din schiță, în milimetri. Pereții, etichetele, 3D-ul și coliziunile se calculează din el.
+- `src/catalog`: produse și forme. `parts.ts` descrie fiecare obiect o singură dată pentru 2D, 3D și imaginea din catalog.
+- `src/state`: variante, undo, salvare locală, linkuri.
+- `public/models`: modele detaliate, comprimate cu `node scripts/models.mjs <folder>`. Se încarcă doar când apar în variantă; până atunci se vede forma simplă.
+- `src/scene/Renderer.tsx`: în mișcare desenează o imagine rapidă, în repaus adună câteva cadre pentru umbre moi și margini netede, apoi se oprește.
+- `src/state/setups.ts`: amenajările pe camere (poziții în mm). Testele verifică pentru fiecare că încape, nu blochează uși și se poate circula.
+- `src/plan` (SVG), `src/scene` (Three.js), `src/ui` (React și Radix).
 
-La primul build local, dacă nu ai setat variabila STUDIO_PASSWORD, se generează o parolă în `private/password.txt`. Fișierul local nu schimbă secretul de pe GitHub. Deschide `dist/index.html` pentru a testa accesul. Linkurile create din acest fișier țintesc site-ul public și pot fi deschise acolo numai dacă parolele coincid. Testele Playwright folosesc Edge și salvează capturi în private/. Directoarele private, node_modules și dist rămân în afara Git-ului.
+## Variante
 
-## Ce protejează parola
+Variantele se salvează în browser, separat pe fiecare dispozitiv și origine. Pentru transfer, alege „Descarcă fișier” și „Deschide fișier” din meniul variantei. „Trimite” creează un link cu o copie a variantei în partea de după `#`. În versiunea publicată, destinatarul are nevoie de parola studioului. Linkurile generate în dezvoltare sunt necriptate.
 
-**Sursele sunt publice.** Planul, dimensiunile, modelele și dotările incluse în proiect pot fi văzute și rulate de orice persoană. Parola protejează accesul prin pagina publicată și conținutul linkurilor de partajare. Evită adăugarea adreselor, fotografiilor personale, exporturilor din editor sau a fișierelor cu parole în Git.
-
-Fișierul de publicare conține o pagină de acces publică și aplicația comprimată și criptată cu AES-256-GCM. Cheia se derivă local cu PBKDF2-SHA256, 600 000 de iterații, salt aleatoriu de 16 octeți și IV de 12 octeți. Fișierul criptat poate fi descărcat și încercat offline, deci păstrează o parolă aleatorie. Fiecare persoană care o cunoaște poate copia conținutul deblocat. Schimbarea parolei nu revocă accesul la copii sau la versiunile publicate anterior. Pentru revocare individuală este nevoie de un serviciu de autentificare.
-
-Configurațiile create de utilizator sunt în localStorage, necriptate, pe dispozitivul și originea browserului respectiv. Blocarea paginii nu șterge datele locale. Evită dispozitivele comune și alte aplicații în care nu ai încredere pe aceeași origine. Exporturile JSON sunt necriptate. Exportă configurațiile din aplicația veche și importă-le în Proiecte, apoi salvează-le sub un nume. Datele locale nu se transferă automat între fișier și site.
-
-## Amenajări și colaborare
-
-În Proiecte scrie un nume și alege „Salvează în Amenajări”. Variantele apar în „Amenajările mele”, deasupra preseturilor, atât în tur, cât și în Proiecte. Poți actualiza varianta activă sau salva separat o copie. În „Gestionare și fișiere” poți redenumi, șterge, exporta și importa.
-
-„Creează link” trimite o copie criptată a stării curente, inclusiv piesele adăugate, pozițiile, finisajele și bucătăria. Persoana care deschide linkul îl poate salva, modifica și trimite înapoi cu un nou link. Nu există sincronizare în timp real. Pentru a compara modificările, deschide răspunsul în browserul de unde ai trimis proiectul original. Browserul păstrează baza ultimelor 20 de linkuri generate. Comparația folosește ultima salvare locală a variantei inițiale. Conflictele sunt debifate inițial. Salvează rezultatul separat. Pentru configurații incompatibile sau prea mari, folosește o copie sau un export JSON.
-
-Schimbarea parolei face linkurile vechi incompatibile cu noua versiune. Înainte de schimbare salvează local variantele primite. Salvările din browser nu se transferă prin Git.
-
-## Editor
-
-Mobilier deschide catalogul. Poți căuta după model sau dimensiuni și filtra după magazin, categorie și lățime maximă în centimetri. Linkul de sub miniatură deschide fișa produsului. Un clic pe model încearcă să-l așeze în apropierea centrului vederii sau în fața camerei. Dacă spațiul este aglomerat, verifică suprapunerile și ajustează poziția. Sunt disponibile maximum opt exemplare din fiecare model. Cotele modelelor noi sunt orientative. Verificările folosesc amprente în plan și nu garantează accesul la uși sau montajul.
-
-În tur folosește WASD și clic dreapta cu tragere. Selectează o piesă pentru mutare, R pentru rotire cu 45° și H pentru vizibilitate. Ctrl+Z, Ctrl+Y și Ctrl+S controlează istoricul și salvarea. Gata închide editorul fără să salveze automat.
-
-## Organizare
-
-- src/ui conține componentele React, CSS Modules, starea interfeței, stilurile comune și panourile HTML pentru detaliile camerelor.
-- src/scene conține planul, materialele, mobilierul și iluminarea Three.js.
-- src/editor gestionează selecția 3D, transformările, istoricul și configurațiile.
-- src/catalog conține definițiile parametrice, previzualizările și algoritmul de poziționare. Păstrează identificatorii produselor pentru compatibilitate.
-- src/main.js coordonează camerele și motorul 3D.
-- assets conține resursele originale, inclusiv planul și modelele preluate din proiectul personal. Verifică drepturile de redistribuire înainte de publicare.
-- access, scripts și tests conțin pagina de acces, compilarea și testele Playwright.
-
-## Navigare și finisaje
-
-Turul virtual începe în sufragerie. Pe telefon, deschide meniul din stânga sus. Rotița sau gestul de apropiere cu două degete schimbă unghiul vizual între 38 și 108 grade. În Instrumente găsești mobilierul, biroul, ușa balconului și comenzile pentru biblioteci.
-
-„Amenajare” este același selector în fiecare cameră. Preseturile sufrageriei păstrează bucătăria și finisajele. Înainte de a înlocui pozițiile modificate ale pieselor din preset, aplicația cere confirmarea. Alegerea unei amenajări salvate încarcă proiectul complet. În bucătărie poți alege Clasică sau Japandi · Stejar. Ambele păstrează electrocasnicele și culoarul dintre blaturi. Blatul se poate schimba și separat.
-
-Finisajele includ 24 de mostre de parchet, 24 de gresie, 28 de faianță și 28 de vopsea. În Finisaje atinge podeaua sau un perete. Lista permite alegerea suprafețelor mascate de piese. Nordul corespunde părții de sus a planului. Aceeași alegere se aplică segmentelor coplanare ale peretelui din camera aleasă. Materialele sunt simulări. La rotirea liberă, verificarea coliziunilor și alinierea folosesc dreptunghiul exterior paralel cu axele planului.
-
-
-## Deplasare și măsurare
-
-În Tur virtual, activează „Mers la clic” și alege o zonă liberă a podelei. Deplasarea ocolește obstacolele din plan. Esc sau tastele de deplasare opresc traseul. Pe telefon, dezactivează mersul la clic înainte să selectezi mobilierul prin atingere.
-
-„Măsoară” este disponibil în toate cele trei moduri. Alege primul punct, mută cursorul sau glisează cu degetul pentru a vedea distanța, apoi fixează al doilea punct. Rezultatul include lungimea segmentului în spațiu, distanța în plan și diferența de nivel. O nouă apăsare începe următoarea măsurătoare. Închide cu X sau Esc. Punctele se fixează pe suprafețele vizibile, inclusiv pe mobilier. Distanțele descriu geometria afișată în model. Verifică dimensiunile reale înainte de comenzi.
-
-În Model 3D, „Pereți” reglează înălțimea vizibilă între 10 și 260 cm. Butonul de resetare reactivează modul automat în funcție de unghiul camerei. Reglajul este local vizual și nu schimbă construcția, turul virtual sau amenajările salvate.
-
-## Mobilier și verificări mobile
-
-Pe ecran tactil, atinge piesa în tur pentru a o selecta. Trage obiectul selectat pentru mutare sau glisează pe restul imaginii pentru a naviga. Poți schimba sensul gesturilor, activa harta sau ascunde săgețile din Instrumente. Din editor poți alege o piesă și din lista Obiect. În cazul unei suprapuneri, butonul de sub numele piesei permite ascunderea obiectului care o blochează. Anulează restabilește vizibilitatea.
-
-Fișierul src/catalog/retail.json păstrează dimensiunile exterioare în centimetri și linkurile IKEA și JYSK România. Codul din retail.js generează modele orientative. Forma, nuanța, poziția șezlongului și piesele interioare sunt aproximări. Canapelele extensibile sunt reprezentate strânse. Contactul la unghiuri oblice folosește dreptunghiuri aliniate cu axele planului.
-
-După schimbarea geometriei sau a listei de produse, rulează «node scripts/previews.cjs» înainte de compilare. Miniaturile WebP sunt incluse în aplicație. Testele suplimentare se rulează cu «node tests/catalog.cjs», «node tests/transition.cjs», «node tests/mobile.cjs» și «node tests/mobile-controls.cjs». Verificările tactile folosesc emularea mobilă din Microsoft Edge.
+Aplicația de pe [design-vechi](https://github.com/aethere92/titan-studio/tree/design-vechi) folosește un alt format de date. Versiunea Opus păstrează salvările vechi în browser fără a le importa. Linkurile vechi de forma `#proiect=` și exporturile vechi se deschid cu aplicația de pe acea ramură.

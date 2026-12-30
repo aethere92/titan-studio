@@ -26,14 +26,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node tests/catalog.cjs
+      - run: npm test
       - name: Typecheck and build encrypted site
         env:
           STUDIO_PASSWORD: ${{ secrets.STUDIO_PASSWORD }}
-        run: npm run build
+        run: npm run build:pages
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: private/pages-build
 
   deploy:
     needs: build

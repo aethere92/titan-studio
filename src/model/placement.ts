@@ -1,0 +1,165 @@
+import { footprint, isFlat, isFree, productById, type Product } from '../catalog/products'
+import { aabb, itemBounds, overlaps, placeRect, rectPoly, type Poly } from './geometry'
+import { openingRect, roomAt } from './house'
+import type { House, Item, Point, Rect, Room, Side } from './types'
+
+export type Placed = Omit<Item, 'id'>
+export const newItem = (p: Product): Placed => ({ product: p.id, x: 0, y: 0, z: p.z ?? 0, rot: 0, w: p.w, d: p.d, h: p.h })
+
+export function itemPolys(i: Placed): Poly[] {
+  const p = productById(i.product)
+  const rects = p ? footprint(p, i.w, i.d) : [{ x: -i.w / 2, y: -i.d / 2, w: i.w, d: i.d }]
+  return rects.map((r) => placeRect(r, i))
+}
+const flat = (i: Placed) => { const p = productById(i.product); return !!p && isFlat(p) }
+
+/** Chairs slide under tables, so that pair is never a conflict. */
+const tucks = (a: Placed, b: Placed) => {
+  const seat = (i: Placed) => ['chair', 'stool'].includes(productById(i.product)?.kind ?? '')
+  const top = (i: Placed) => ['table', 'desk', 'liftdesk', 'round'].includes(productById(i.product)?.kind ?? '')
+  return (seat(a) && top(b)) || (seat(b) && top(a))
+}
+
+/** Quarter circle swept by a door leaf, as a convex polygon. */
+export function doorSwings(house: House): { id: string; poly: Poly }[] {
+  return house.walls.flatMap((w) => w.openings.filter((o) => o.hinge).map((o) => {
+    const at = o.hinge === 'start' ? o.start : o.start + o.width, dir = o.hinge === 'start' ? 1 : -1
+    const face = w.axis === 'x' ? (o.swing! > 0 ? w.y + w.d : w.y) : o.swing! > 0 ? w.x + w.w : w.x
+    const poly: Poly = [w.axis === 'x' ? { x: at, y: face } : { x: face, y: at }]
+    for (let k = 0; k <= 6; k++) {
+      const a = (k * Math.PI) / 12, along = at + dir * o.width * Math.cos(a), across = face + o.swing! * o.width * Math.sin(a)
+      poly.push(w.axis === 'x' ? { x: along, y: across } : { x: across, y: along })
+    }
+    return { id: o.id, poly }
+  }))
+}
+
+export interface Issue { kind: 'wall' | 'item' | 'door' | 'height'; text: string; other?: string }
+export function issues(item: Placed, house: House, items: Item[], selfId?: string): Issue[] {
+  const out: Issue[] = []
+  if (item.z + item.h > house.ceiling) out.push({ kind: 'height', text: 'Depășește înălțimea tavanului' })
+  const polys = itemPolys(item)
+  const hits = (q: Poly) => polys.some((p) => overlaps(p, q))
+  if (house.walls.some((w) => hits(rectPoly(w))) || house.solids.some((s) => hits(rectPoly(s))) || !roomAt(house, item.x, item.y))
+    out.push({ kind: 'wall', text: 'Intră în perete' })
+  if (flat(item)) return out
+  for (const o of items) {
+    if (o.id === selfId || flat(o) || tucks(item, o) || o.z >= item.z + item.h - 1 || item.z >= o.z + o.h - 1) continue
+    if (itemPolys(o).some(hits)) out.push({ kind: 'item', other: o.id, text: `Se suprapune cu ${productById(o.product)?.name ?? 'alt obiect'}` })
+  }
+  if (item.z < house.p.doorH && doorSwings(house).some((s) => hits(s.poly))) out.push({ kind: 'door', text: 'Blochează deschiderea unei uși' })
+  return out
+}
+
+interface Obstacle extends Rect { wall: boolean }
+function obstacles(house: House, items: Item[], item: Placed, selfId?: string): Obstacle[] {
+  return [
+    ...[...house.walls, ...house.solids].map((r) => ({ x: r.x, y: r.y, w: r.w, d: r.d, wall: true })),
+    ...items.filter((o) => o.id !== selfId && !flat(o) && !flat(item) && o.z < item.z + item.h && item.z < o.z + o.h)
+      .map((o) => ({ ...itemBounds(o), wall: false })),
+  ]
+}
+
+export interface Gap { side: Side; dist: number; from: Point; to: Point; wall: boolean }
+/** Clear distance from each side of the item to the nearest wall or object. */
+export function gaps(item: Placed, house: House, items: Item[], selfId?: string): Gap[] {
+  const b = itemBounds(item), obs = obstacles(house, items, item, selfId), out: Gap[] = []
+  for (const side of ['w', 'e', 'n', 's'] as Side[]) {
+    const horizontal = side === 'w' || side === 'e'
+    let best: { dist: number; o: Obstacle } | undefined
+    for (const o of obs) {
+      const cross = horizontal ? Math.min(b.y + b.d, o.y + o.d) - Math.max(b.y, o.y) : Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)
+      if (cross <= 1) continue
+      const dist = side === 'w' ? b.x - o.x - o.w : side === 'e' ? o.x - b.x - b.w : side === 'n' ? b.y - o.y - o.d : o.y - b.y - b.d
+      if (dist > -2 && (!best || dist < best.dist)) best = { dist: Math.max(0, dist), o }
+    }
+    if (!best) continue
+    const { o, dist } = best
+    const mid = horizontal
+      ? (Math.max(b.y, o.y) + Math.min(b.y + b.d, o.y + o.d)) / 2
+      : (Math.max(b.x, o.x) + Math.min(b.x + b.w, o.x + o.w)) / 2
+    const from = side === 'w' ? { x: b.x, y: mid } : side === 'e' ? { x: b.x + b.w, y: mid } : side === 'n' ? { x: mid, y: b.y } : { x: mid, y: b.y + b.d }
+    const to = side === 'w' ? { x: b.x - dist, y: mid } : side === 'e' ? { x: b.x + b.w + dist, y: mid } : side === 'n' ? { x: mid, y: b.y - dist } : { x: mid, y: b.y + b.d + dist }
+    out.push({ side, dist: Math.round(dist), from, to, wall: o.wall })
+  }
+  return out
+}
+
+/** Snaps to walls and neighbours, otherwise to a 1 cm grid. */
+export function snap(item: Placed, house: House, items: Item[], selfId: string | undefined, reach: number): Point {
+  const b = itemBounds(item), obs = obstacles(house, items, item, selfId)
+  const axis = (lo: number, size: number, c0: number, c1: number, horizontal: boolean) => {
+    let best = reach, delta: number | null = null
+    const attempt = (v: number) => { if (Math.abs(v) < best) { best = Math.abs(v); delta = v } }
+    for (const o of obs) {
+      const [a, s, p, q] = horizontal ? [o.x, o.w, o.y, o.y + o.d] : [o.y, o.d, o.x, o.x + o.w]
+      const cross = Math.min(c1, q) - Math.max(c0, p)
+      if (cross > 1) { attempt(a - lo - size); attempt(a + s - lo) }
+      else if (!o.wall && cross > -600) { attempt(a - lo); attempt(a + s - lo - size) }
+    }
+    return delta ?? Math.round(lo / 10) * 10 - lo
+  }
+  return {
+    x: Math.round((item.x + axis(b.x, b.w, b.y, b.y + b.d, true)) * 2) / 2,
+    y: Math.round((item.y + axis(b.y, b.d, b.x, b.x + b.w, false)) * 2) / 2,
+  }
+}
+
+const rotFor: Record<Side, number> = { n: 0, e: 90, s: 180, w: 270 }
+/** Turns the back of a dropped piece towards the wall it was dropped next to. */
+export function orient(p: Product, at: Point, house: House): number {
+  const r = roomAt(house, at.x, at.y)
+  if (!r || isFree(p)) return 0
+  const near = ([['n', at.y - r.y], ['s', r.y + r.d - at.y], ['w', at.x - r.x], ['e', r.x + r.w - at.x]] as [Side, number][])
+    .sort((a, b) => a[1] - b[1])[0]
+  return near[1] < p.d / 2 + 400 ? rotFor[near[0]] : 0
+}
+
+function* spots(p: Product, r: Room): Generator<Placed> {
+  const base = newItem(p)
+  if (isFree(p)) {
+    const cx = r.x + r.w / 2, cy = r.y + r.d / 2
+    for (const rot of [0, 90]) {
+      const [w, d] = rot ? [p.d, p.w] : [p.w, p.d]
+      if (w > r.w || d > r.d) continue
+      const seen: Point[] = []
+      for (let x = r.x + w / 2; x <= r.x + r.w - w / 2 + 0.5; x += 100)
+        for (let y = r.y + d / 2; y <= r.y + r.d - d / 2 + 0.5; y += 100) seen.push({ x, y })
+      seen.push({ x: cx, y: cy })
+      seen.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))
+      for (const s of seen) yield { ...base, ...s, rot }
+    }
+    return
+  }
+  const sides: Side[] = r.w >= r.d ? ['n', 's', 'w', 'e'] : ['w', 'e', 'n', 's']
+  for (const side of sides) {
+    const along = side === 'n' || side === 's' ? r.w : r.d, across = along === r.w && (side === 'n' || side === 's') ? r.d : r.w
+    if (p.w > along || p.d > across) continue
+    const steps: number[] = []
+    for (let t = p.w / 2; t < along - p.w / 2; t += 50) steps.push(t)
+    steps.push(along - p.w / 2)
+    for (const t of steps) {
+      const rot = rotFor[side]
+      yield side === 'n' ? { ...base, rot, x: r.x + t, y: r.y + p.d / 2 }
+        : side === 's' ? { ...base, rot, x: r.x + t, y: r.y + r.d - p.d / 2 }
+        : side === 'w' ? { ...base, rot, x: r.x + p.d / 2, y: r.y + t }
+        : { ...base, rot, x: r.x + r.w - p.d / 2, y: r.y + t }
+    }
+  }
+}
+/** First free position in a room, keeping doors usable and windows uncovered when possible. */
+export function autoPlace(p: Product, room: Room, house: House, items: Item[]): Placed | null {
+  const windows = house.walls.flatMap((w) => w.openings.filter((o) => o.kind !== 'door').map((o) => {
+    const r = openingRect(w, o)
+    return { sill: o.sill, poly: rectPoly({ x: r.x, y: r.y - 300, w: r.w, d: r.d + 600 }) }
+  }))
+  let fallback: Placed | null = null
+  for (const s of spots(p, room)) {
+    if (issues(s, house, items).length) continue
+    if (!isFree(p) && windows.some((w) => s.z + s.h > w.sill && itemPolys(s).some((q) => overlaps(q, w.poly)))) { fallback ??= s; continue }
+    return s
+  }
+  return fallback
+}
+export const itemRoom = (house: House, i: Point) => roomAt(house, i.x, i.y)
+export const polysBounds = (p: Poly[]) => aabb(p.flat())

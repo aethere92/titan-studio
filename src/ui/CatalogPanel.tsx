@@ -1,0 +1,73 @@
+import { publicFile } from '../pages'
+import { Plus, Search, X } from 'lucide-react'
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { categories, products, type Category, type Product } from '../catalog/products'
+import { getHouse, roomById } from '../model/house'
+import { autoPlace, newItem, orient } from '../model/placement'
+import type { RoomId } from '../model/types'
+import { cm } from '../model/units'
+import { dropPoint } from '../state/drop'
+import { addItem, begin, design, end, moveItem, patchItem, select, toast, useDesign, useHouse, useStore } from '../state/store'
+import { Chips } from './kit'
+import s from './Panels.module.css'
+
+const homeRoom: Partial<Record<Category, RoomId>> = { Paturi: 'dormitor', Bucătărie: 'bucatarie', Baie: 'baie' }
+const PAGE = 30
+const plain = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const index = new Map(products.map((p) => [p.id, plain([p.name, p.type, p.brand, p.cat, cm(p.w), cm(p.d)].join(' '))]))
+
+function place(p: Product) {
+  const st = useStore.getState(); if (st.incoming) return void toast('Salvează varianta primită ca să o poți edita.')
+  const d = design(), h = getHouse(d.house), room = roomById(h, st.room ?? homeRoom[p.cat] ?? 'living'), at = autoPlace(p, room, h, d.items)
+  addItem(at ?? { ...newItem(p), x: room.x + room.w / 2, y: room.y + room.d / 2 })
+  toast(at ? `${p.name} · adăugat în ${room.name}` : `${p.name} nu are loc liber în ${room.name}. L-am pus în centru.`)
+}
+/** Mouse: drag a card straight into the plan or the 3D room; it snaps while it moves. */
+function startDrag(p: Product, e: React.PointerEvent) {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return
+  const x0 = e.clientX, y0 = e.clientY; let id: string | null = null, went = false
+  const move = (m: PointerEvent) => {
+    if (!went && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return
+    if (!went) { went = true; document.body.style.cursor = 'grabbing' }
+    const at = dropPoint(m.clientX, m.clientY)
+    if (!at) { if (id) { end(true); select(null); id = null } return }
+    if (!id) { begin(); id = addItem({ ...newItem(p), ...at }); if (!id) return stop() }
+    patchItem(id, { ...at, rot: orient(p, at, getHouse(design().house)) }); moveItem(id, at.x, at.y, 120)
+  }
+  const stop = () => { document.body.style.cursor = ''; removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up) }
+  const up = (u: PointerEvent) => { stop(); end(u.type === 'pointercancel'); if (went) addEventListener('click', (c) => c.stopPropagation(), { capture: true, once: true }) }
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up)
+}
+
+export function CatalogPanel() {
+  const [q, setQ] = useState(''), [cat, setCat] = useState<Category | null>(null), [fits, setFits] = useState(false), [limit, setLimit] = useState(PAGE)
+  const house = useHouse(), items = useDesign().items, roomId = useStore((v) => v.room), room = roomId && roomById(house, roomId)
+  const query = useDeferredValue(q), list = useRef<HTMLDivElement>(null)
+  const found = useMemo(() => {
+    const words = plain(query).split(/\s+/).filter(Boolean)
+    return products.filter((p) => (!cat || p.cat === cat) && words.every((w) => index.get(p.id)!.includes(w)))
+  }, [query, cat])
+  const shown = useMemo(() => (fits && room ? found.filter((p) => autoPlace(p, room, house, items)) : found), [found, fits, room, house, items])
+  useEffect(() => { setLimit(PAGE); list.current?.scrollTo(0, 0) }, [query, cat, fits, roomId])
+  return (
+    <>
+      <div className={s.top}>
+        <label className={s.search}><Search /><input type="search" placeholder="Caută: canapea, BILLY, 80 cm" aria-label="Caută în catalog" value={q} onChange={(e) => setQ(e.target.value)} />{q && <button type="button" aria-label="Șterge căutarea" onClick={() => setQ('')}><X /></button>}</label>
+        <Chips label="Categoria" value={cat ?? ''} options={[['', 'Toate'], ...categories.map((c) => [c, c] as const)]} onChange={(c) => setCat((c || null) as Category | null)} />
+        {room && <label className={s.fits}><input type="checkbox" checked={fits} onChange={() => setFits(!fits)} />Doar ce încape liber în {room.name}</label>}
+      </div>
+      <div ref={list} className={s.scroll} onScroll={(e) => { const t = e.currentTarget; if (t.scrollTop + t.clientHeight > t.scrollHeight - 400 && limit < shown.length) setLimit(limit + PAGE) }}>
+        {shown.length ? <div className={s.cards}>{shown.slice(0, limit).map((p) => <Card key={p.id} p={p} />)}</div>
+          : <p className={s.empty}>{fits ? 'Nimic din listă nu mai încape liber în cameră. Oprește filtrul sau eliberează spațiu.' : 'Niciun obiect găsit. Încearcă un cuvânt mai scurt sau altă categorie.'}</p>}
+      </div>
+    </>
+  )
+}
+const Card = memo(function Card({ p }: { p: Product }) {
+  return (
+    <button type="button" className={s.card} data-product={p.id} onPointerDown={(e) => startDrag(p, e)} onClick={() => place(p)} aria-label={`Adaugă ${p.name}, ${cm(p.w)} pe ${cm(p.d)} pe ${cm(p.h)} centimetri`}>
+      <span className={s.pic}><img src={publicFile(`thumbs/${p.id}.webp`)} alt="" width={220} height={160} loading="lazy" decoding="async" draggable={false} /><Plus /></span>
+      <b>{p.name}</b><small>{cm(p.w)} × {cm(p.d)} × {cm(p.h)}</small>{p.brand && <small>{p.brand}</small>}
+    </button>
+  )
+})

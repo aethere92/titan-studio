@@ -1,0 +1,163 @@
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import * as T from 'three'
+import { roomAt } from '../model/house'
+import type { Item, Point, RoomId, Side } from '../model/types'
+import { canStand, route, walkObstacles } from '../model/walk'
+import { registerDrop } from '../state/drop'
+import { begin, end, moveItem, select, toast, useDesign, useHouse, useSelected, useStore } from '../state/store'
+import { useWalker } from '../state/walker'
+import { describe } from '../light/describe'
+import { ABOVE, DAY } from '../light/sky'
+import { outside, reflections } from './environment'
+import { frame, touch } from './frame'
+import { gi, relight } from './gi'
+import { mirrorRoom, plainReflections } from './reflect'
+import { House3D, type Surfaces } from './House3D'
+import { Item3D, Selection3D } from './Items3D'
+import { materials } from './materials'
+import { useModels } from './models'
+import { AdaptiveResolution, coarse, software } from './quality'
+import { Renderer, sunAt } from './Renderer'
+import { held, hover, OrbitRig, overlay, WalkRig } from './rigs'
+import s from './SceneView.module.css'
+
+export default function SceneView({ active }: { active: boolean }) {
+  const view = useStore((v) => v.view), splitWalk = useStore((v) => v.splitWalk)
+  const walking = view === 'walk' || (view === 'split' && splitWalk)
+  const wrap = useRef<HTMLDivElement>(null), [ready, setReady] = useState(false)
+  const left = useModels((m) => m.wanted - m.done)
+  return (
+    <div ref={wrap} className={s.wrap} data-walking={walking || undefined} data-software={software || undefined}>
+      <Canvas flat frameloop="demand" shadows={software ? false : { type: T.PCFShadowMap }} dpr={1} gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
+        camera={{ fov: 32, near: 0.05, far: 80, position: [13, 15, 19] }} onPointerMissed={(e) => { if (e.type === 'click' && !walking) select(null) }}>
+        <Contents walking={walking} active={active} host={wrap} onReady={setReady} />
+      </Canvas>
+      <div ref={(el) => { overlay.host = el }} className={s.labels} />
+      {!ready ? <p className={s.wait}>Se pregătește vederea 3D…</p> : left > 0 && <p className={s.loading} role="status">Se încarcă modelele…</p>}
+    </div>
+  )
+}
+const target = new T.Object3D(); target.position.set(4.6, 0, 3.4); target.updateMatrixWorld()
+
+function Contents({ walking, active, host, onReady }: { walking: boolean; active: boolean; host: React.RefObject<HTMLDivElement | null>; onReady: (v: boolean) => void }) {
+  const house = useHouse(), design = useDesign(), selected = useSelected()
+  const walls = useStore((v) => v.walls), room = useStore((v) => v.room), dragging = useStore((v) => v.dragging), doors = useStore((v) => v.showDoors)
+  const paintRoom = useStore((v) => (v.panel === 'finishes' ? v.paintRoom : null)), surface = useStore((v) => v.surface), models = useModels((m) => m.ready)
+  const { gl, camera, invalidate, scene } = useThree(), size = useThree((v) => v.size)
+  const obstacles = useMemo(() => (walking ? walkObstacles(house, design.items) : []), [walking, house, design.items])
+  const [warm, setWarm] = useState(false)
+  const sun = useMemo(() => {
+    const l = new T.DirectionalLight('#fff0da', 2.3), c = l.shadow.camera
+    l.target = target; l.castShadow = !software; l.shadow.mapSize.setScalar(coarse ? 1024 : 2048); l.shadow.bias = -0.0003; l.shadow.normalBias = 0.025
+    c.left = c.bottom = -8.5; c.right = c.top = 8.5; c.near = 1; c.far = 32; return l
+  }, [])
+
+  useEffect(() => { frame.wake = invalidate; gl.shadowMap.autoUpdate = false; if (!software) plainReflections(scene, reflections(gl)); return () => { frame.wake = () => {} } }, [gl, scene, invalidate])
+  const sky = walking ? DAY : ABOVE
+  useMemo(() => { if (!software) gi.giOn.value = Math.max(1, gi.giOn.value) }, [])
+  useEffect(() => {
+    if (software) { sun.intensity = walking ? 3.7 : 1.75; sun.position.set(3.4, 9.6, 12.6) } else { sun.color.setRGB(...sky.sunColor); sun.intensity = 1; sunAt.copy(target.position).addScaledVector(new T.Vector3(...sky.sun), 16); sun.position.copy(sunAt) }
+    if (!walking) mirrorRoom.off(scene)
+    scene.environmentIntensity = 0.3; scene.background = walking ? outside() : null; scene.backgroundIntensity = software ? 1 : 1.25; gl.shadowMap.needsUpdate = true
+  }, [gl, scene, walking, sky, sun])
+  // The bounced light is worked out again after every finished change; the previous one stays meanwhile.
+  useEffect(() => {
+    if (software || dragging) return
+    const t = setTimeout(() => relight(describe(house, design.items, design.finishes, !walking, sky, coarse ? { rays: 96, spacing: 0.3 } : { rays: 192, spacing: 0.25 })), 60)
+    return () => clearTimeout(t)
+  }, [house, design, walking, sky, dragging])
+  // Shaders are prepared in the background, so opening the 3D view never freezes the page.
+  useEffect(() => {
+    const samples = new T.Group(), g = new T.BoxGeometry(0.01, 0.01, 0.01); g.setAttribute('color', new T.Float32BufferAttribute(new Array(72).fill(1), 3))
+    for (const m of Object.values(materials)) { const x = new T.Mesh(g, m); x.castShadow = x.receiveShadow = true; samples.add(x) }
+    let live = true
+    void frame.compile(scene).then(() => frame.compile(samples)).catch(() => {}).then(() => { if (live) { setWarm(true); onReady(true) } })
+    return () => { live = false }
+  }, [scene, onReady])
+  // Shadows are redrawn once per finished change, not while something is dragged.
+  useEffect(() => { if (!dragging) gl.shadowMap.needsUpdate = true; touch() }, [gl, house, design, walls, walking, room, dragging, doors, models, warm, paintRoom, surface, selected])
+  useEffect(() => { if (active) touch() }, [active, size])
+
+  const ground = useCallback((x: number, y: number, h = 0): Point | null => {
+    const r = gl.domElement.getBoundingClientRect(), ray = new T.Raycaster()
+    ray.setFromCamera(new T.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera)
+    const p = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -h), new T.Vector3())
+    return p && p.distanceTo(camera.position) < 60 ? { x: p.x * 1000, y: p.z * 1000 } : null
+  }, [gl, camera])
+  useEffect(() => (host.current ? registerDrop(host.current, ground) : undefined), [ground, host])
+
+  /* Only the selected object can be dragged, so turning the view never moves furniture by accident.
+     The grabbed point stays under the pointer, on a plane at the height where it was grabbed. */
+  const grab = useCallback((e: ThreeEvent<PointerEvent>, item: Item) => {
+    const native = e.nativeEvent
+    if (e.button !== 0 || native.shiftKey || useStore.getState().selected !== item.id || useStore.getState().incoming) return
+    e.stopPropagation()
+    const h = e.point.y, start = { x: native.clientX, y: native.clientY }, p = ground(start.x, start.y, h)
+    if (!p) return
+    const dx = item.x - p.x, dy = item.y - p.y; let went = false
+    held.id = native.pointerId
+    const move = (m: PointerEvent) => {
+      if (m.pointerId !== native.pointerId) return
+      if (!m.buttons && m.pointerType === 'mouse') return up(m)
+      if (!went && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 5) return
+      if (!went) { went = true; begin() }
+      const q = ground(m.clientX, m.clientY, h); if (q) moveItem(item.id, q.x + dx, q.y + dy, m.altKey ? 0 : 80)
+    }
+    const up = (m: PointerEvent) => {
+      if (m.pointerId !== native.pointerId) return
+      held.id = null; end(m.type === 'pointercancel')
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
+  }, [ground])
+
+  /* What a click on the building means depends on what the person is doing: painting, walking or just looking. */
+  const now = useRef({ walking, house, obstacles }); now.current = { walking, house, obstacles }
+  const surfaces = useMemo((): Surfaces => {
+    const painting = () => useStore.getState().panel === 'finishes'
+    const pick = (room: RoomId | undefined, surface: Side | 'floor') => { if (room) useStore.setState({ paintRoom: room, surface, selected: null }) }
+    return {
+      wall: {
+        onPointerDown: (e) => e.stopPropagation(),
+        onPointerMove: (e) => { e.stopPropagation(); hover.at = null; invalidate() },
+        onClick: (e) => {
+          e.stopPropagation(); if (e.delta > 6) return
+          const n = e.face?.normal, { house, walking } = now.current
+          if (painting() && n && Math.abs(n.y) < 0.5) {
+            const r = roomAt(house, e.point.x * 1000 + n.x * 60, e.point.z * 1000 + n.z * 60)
+            pick(r?.id, Math.abs(n.x) > 0.5 ? (n.x > 0 ? 'w' : 'e') : n.z > 0 ? 'n' : 's')
+          } else if (!walking) select(null)
+        },
+      },
+      floor: {
+        onPointerDown: (e) => e.stopPropagation(),
+        onPointerMove: (e) => {
+          e.stopPropagation(); if (!now.current.walking || useStore.getState().fly || e.nativeEvent.pointerType !== 'mouse') return
+          const at = { x: e.point.x * 1000, y: e.point.z * 1000 }; hover.at = !e.nativeEvent.buttons && !painting() && canStand(at, now.current.obstacles) ? at : null; invalidate()
+        },
+        onClick: (e) => {
+          e.stopPropagation(); if (e.delta > 6) return
+          const at = { x: e.point.x * 1000, y: e.point.z * 1000 }, { house, walking, obstacles } = now.current
+          if (painting()) return pick(roomAt(house, at.x, at.y)?.id, 'floor')
+          if (!walking || useStore.getState().selected) return select(null)
+          if (useStore.getState().fly) return
+          const path = route(useWalker.getState(), at, house, obstacles)
+          if (path.length) { useWalker.setState({ path }); invalidate() } else toast('Nu se poate ajunge acolo. Alege un loc liber pe podea.')
+        },
+      },
+    }
+  }, [invalidate])
+
+  return (
+    <>
+      {software && <><hemisphereLight args={['#ffffff', walking ? '#eee7df' : '#d9cdbf', walking ? 2.7 : 2.2]} /><directionalLight position={[-7, 6, -9]} intensity={0.35} color="#dfe6ff" /></>}
+      <primitive object={sun} /><primitive object={target} />
+      {software ? <AdaptiveResolution /> : <Renderer sun={sun} />}
+      <House3D house={house} finishes={design.finishes} walls={walls} room={room} walking={walking} doors={doors} on={surfaces} marked={paintRoom && surface !== 'floor' && surface !== 'walls' ? { room: paintRoom, side: surface } : null} />
+      {warm && design.items.map((i) => <Item3D key={i.id} item={i} walking={walking} onGrab={grab} />)}
+      {selected && <Selection3D item={selected} ground={ground} />}
+      {walking ? <WalkRig obstacles={obstacles} /> : <OrbitRig />}
+    </>
+  )
+}

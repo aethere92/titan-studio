@@ -1,0 +1,56 @@
+import { INK, PORCELAIN, shade, STEEL, type Draw, type Kit, type V3 } from './kit'
+
+const pipe = (k: Kit, p: V3[], r: number, c = INK) => k.tube(p, r, c, 'metal')
+export const tub: Draw = (k, _p, w, d, h, color) => {
+  const c = color === '#f3f1ec' ? PORCELAIN : color; k.box(4, 4, 0, w - 8, d - 8, h - 34, c, { m: 'ceramic', r: 5 })
+  k.vessel(w / 2, d / 2, 0, w, d, [[1, 1, h - 40], [1, 1, h - 6], [0.994, 0.988, h], [0.9, 0.8, h], [0.885, 0.775, h - 9], [0.83, 0.66, h * 0.5], [0.76, 0.55, h * 0.3], [0.66, 0.42, h * 0.255], [0, 0, h * 0.25]], c, 'ceramic', 7)
+  k.cyl(w * 0.82, d / 2, h * 0.257, 32, 4, STEEL, { m: 'chrome' }); k.dial(w * 0.915, d / 2, h * 0.72, 27, 8, STEEL, 'chrome', true)
+  const x = w - 62; k.box(x - 26, d / 2 - 95, h + 60, 34, 190, 38, INK, { m: 'metal', r: 12 }); for (const y of [d / 2 - 70, d / 2 + 70]) k.cyl(x - 8, y, h - 2, 15, 68, INK, { m: 'metal' }); pipe(k, [[x - 10, d / 2, h + 76], [x - 60, d / 2, h + 78], [x - 112, d / 2, h + 70], [x - 118, d / 2, h + 48]], 13)
+  // Hand shower on its hose, and a rail with a towel over the edge.
+  pipe(k, [[x - 10, d / 2 + 60, h + 92], [x + 6, d / 2 + 90, h + 200], [x + 14, d / 2 + 110, h + 330]], 5); k.rod([x + 14, d / 2 + 110, h + 230], [x + 8, d / 2 + 110, h + 400], 11, INK); k.cyl(x - 10, d / 2 + 110, h + 398, 40, 14, INK, { m: 'metal' })
+  for (let q = 0; q < 2; q++) k.sheet(6, 26, (u, v) => { const t = v * 2 - 1, o = Math.abs(t) * 330, y = d - 26 + Math.sign(t) * Math.min(o, 34 + q * 3); return [w * 0.36 + (u - 0.5) * (330 - q * 20), Math.min(d + 11, y), h + 8 + q * 5 - Math.max(0, o - 36) * (t < 0 ? 0.32 : 1) + 2 * Math.sin(u * 14)] }, q ? '#e8dfce' : '#d6c8b0', 'knit')
+}
+const rain = (k: Kit, x: number, y: number, top: number, out: V3, r: number) => { pipe(k, [[x, y, 950], [x, y, top - 60], [x + out[0] * 0.15, y + out[1] * 0.15, top - 14], [x + out[0], y + out[1], top - 12]], 11); k.cyl(x + out[0], y + out[1], top - 46, r, 14, INK, { m: 'metal' }); k.cyl(x + out[0], y + out[1], top - 34, 14, 26, INK, { m: 'metal' }) }
+const mixer = (k: Kit, x: number, y: number, z: number, side: boolean) => { if (side) k.box(x - 40, y - 135, z, 42, 270, 42, INK, { m: 'metal', r: 14 }); else k.box(x - 135, y, z, 270, 42, 42, INK, { m: 'metal', r: 14 }) }
+export const shower: Draw = (k, _p, w, d, h) => {
+  k.box(0, 0, 0, w, d, 44, PORCELAIN, { m: 'ceramic', r: 8 }); k.cyl(w / 2, d / 2, 44, 45, 3, STEEL, { m: 'chrome' }); for (const [x, y, a, b] of [[0, d - 8, w, 8], [w - 8, 0, 8, d]]) k.box(x, y, 46, a, b, h - 66, '#dfeeee', { m: 'glass', r: 0 })
+  for (const z of [44, h - 22]) { k.box(0, d - 14, z, w, 14, 20, INK, { m: 'metal', r: 2 }); k.box(w - 14, 0, z, 14, d, 20, INK, { m: 'metal', r: 2 }) } k.box(w - 16, d - 16, 44, 16, 16, h - 44, INK, { m: 'metal', r: 2 }); k.box(w * 0.55, d + 2, 950, 10, 12, 220, INK, { m: 'metal', r: 3 })
+  rain(k, w / 2, 26, h - 20, [0, d * 0.36, 0], 110); mixer(k, w / 2, 8, 930, false)
+}
+export const walkin: Draw = (k, _p, w, d, h, color) => {
+  k.box(0, 0, 0, w, d, 28, shade(color, 0.97), { m: 'ceramic', r: 5 }); k.box(w / 2 - 310, d * 0.1, 27, 620, 64, 3, '#8c9094', { m: 'metal', r: 0 }); for (let i = 0; i < 24; i++) k.box(w / 2 - 300 + i * 25.4, d * 0.1 + 8, 30, 13, 48, 0.8, '#26282a', { m: 'plastic', r: 0 })
+  const x = w * 0.36; k.box(x, d - 12, 30, w - x, 8, h - 46, '#dfeeee', { m: 'glass', r: 0 }); k.box(x, d - 16, h - 20, w - x, 16, 20, INK, { m: 'metal', r: 2 }); k.box(x, d - 16, 28, w - x, 16, 12, INK, { m: 'metal', r: 2 }); k.box(x, d - 16, 30, 13, 16, h - 40, INK, { m: 'metal', r: 2 })
+  rain(k, w - 22, d / 2, h - 10, [-420, 0, 0], 130); mixer(k, w - 4, d / 2, 930, true); pipe(k, [[w - 24, d / 2 + 90, 960], [w - 70, d / 2 + 150, 620], [w - 40, d / 2 + 210, 800], [w - 26, d / 2 + 200, 1250]], 5); k.rod([w - 26, d / 2 + 200, 1180], [w - 34, d / 2 + 200, 1370], 11, INK); k.cyl(w - 58, d / 2 + 200, 1360, 42, 14, INK, { m: 'metal' })
+  k.box(w - 105, 60, 1120, 100, 240, 18, '#b8915f', { m: 'wood', r: 3 }); for (const [y, t, c] of [[95, 165, '#7b5a3e'], [165, 140, '#efe7d6'], [232, 175, '#4c574b']] as [number, number, string][]) { k.cyl(w - 55, y, 1138, 27, t, c, { m: 'gloss' }); k.cyl(w - 55, y, 1138 + t, 11, 24, INK, { m: 'plastic' }); k.box(w - 82, y - 5, 1138 + t + 20, 32, 10, 6, INK, { m: 'plastic', r: 2 }) }
+}
+export const glasspane: Draw = (k, _p, w, d, h) => { k.box(8, 0, 4, w - 8, d, h - 4, '#dfeeee', { m: 'glass', r: 0 }); k.box(-3, -4, 0, 16, d + 8, h, INK, { m: 'metal', r: 2 }); for (const z of [h * 0.2, h * 0.8]) k.box(8, -6, z, 40, d + 12, 46, INK, { m: 'metal', r: 3 }) }
+const seat = (k: Kit, x: number, y: number, z: number, w: number, d: number) => { k.vessel(x, y, z, w, d, [[0.93, 0.95, 0], [1, 1, 3], [1, 1, 16], [0.98, 0.985, 20]], '#fbf9f5', 'ceramic', 2.5); k.vessel(x, y, z + 21, w, d, [[0.95, 0.96, 0], [0.995, 0.995, 3], [0.99, 0.99, 13], [0.93, 0.95, 19], [0, 0, 21]], '#fdfbf7', 'ceramic', 2.5); k.box(x - w * 0.36, y - d / 2 - 8, z + 2, w * 0.72, 46, 30, '#fbf9f5', { m: 'ceramic', r: 9 }) }
+export const wc: Draw = (k, _p, w, d, h) => {
+  const y = d * 0.6, bd = d * 0.76; k.vessel(w / 2, y, 0, w, bd, [[0, 0, 0], [0.62, 0.72, 0], [0.62, 0.74, 60], [0.66, 0.78, 190], [0.9, 0.95, 320], [0.98, 0.99, 385], [0.98, 0.99, 400], [0, 0, 400]], PORCELAIN, 'ceramic', 2.6, [-20, -20, -20, -16, -6]); seat(k, w / 2, y, 402, w * 0.98, bd * 0.96)
+  k.box(w * 0.03, 0, 380, w * 0.94, d * 0.26, h - 410, PORCELAIN, { m: 'ceramic', r: 22 }); k.box(w * 0.01, 0, h - 34, w * 0.98, d * 0.275, 32, PORCELAIN, { m: 'ceramic', r: 11 }); k.cyl(w / 2, d * 0.13, h - 4, 24, 6, STEEL, { m: 'chrome' })
+}
+export const wchung: Draw = (k, _p, w, d, h, color) => {
+  k.box(0, 0, 0, w, 138, h - 22, shade(color, 0.97), { m: 'tile', r: 1 }); k.box(-4, 0, h - 22, w + 8, 146, 22, '#b8915f', { m: 'wood', r: 3 }); k.box(w / 2 - 116, 138, 860, 232, 7, 148, INK, { m: 'plastic', r: 3 }); for (const x of [-52, 52]) k.box(w / 2 + x - 44, 145, 884, 88, 5, 100, '#3a3b3f', { m: 'plastic', r: 3 })
+  const y = 138 + (d - 138) / 2, bd = d - 142; k.vessel(w / 2, y, 0, w, bd, [[0, 0, 110], [0.5, 0.62, 116], [0.82, 0.88, 200], [0.97, 0.98, 320], [1, 1, 390], [0.99, 0.99, 404], [0, 0, 404]], PORCELAIN, 'ceramic', 2.7, [-50, -46, -22, -6]); seat(k, w / 2, y + 2, 405, w, bd - 4)
+  k.vessel(w * 0.22, 74, h, 108, 108, [[0, 0, 0], [0.8, 0.8, 0], [1, 1, 40], [0.96, 0.96, 88], [0.86, 0.86, 88], [0.8, 0.8, 60]], '#cfc3ae', 'plastic', 2); for (let i = 0; i < 18; i++) k.leaf(w * 0.22, 74, h + 80, 70 + k.rnd() * 60, 24, i * 2.4, 1.3 - (i / 18) * 0.8, 0.9, shade('#5d7352', 0.8 + k.rnd() * 0.5)); k.cyl(w * 0.74, 72, h, 30, 74, '#e9dcc3', { m: 'plastic' }); k.cyl(w * 0.74, 72, h + 74, 1.5, 9, INK, { m: 'plastic' })
+}
+const tap = (k: Kit, x: number, y: number, z: number, t: number, c = INK) => { k.cyl(x, y, z, 25, 8, c, { m: 'metal' }); k.cyl(x, y, z, 18, t, c, { m: 'metal' }); pipe(k, [[x, y, z + t - 18], [x, y + 60, z + t - 6], [x, y + 128, z + t - 16], [x, y + 140, z + t - 38]], 11, c); k.rod([x, y, z + t], [x, y - 2, z + t + 14], 15, c); k.rod([x, y, z + t + 14], [x + 4, y + 62, z + t + 30], 5, c) }
+function soaps(k: Kit, x: number, y: number, z: number) { k.cyl(x, y, z, 32, 128, '#6d4630', { m: 'gloss' }); k.cyl(x, y, z + 30, 32.6, 60, '#efe7d6', { m: 'plastic' }); k.cyl(x, y, z + 128, 12, 24, INK, { m: 'plastic' }); k.box(x - 7, y - 4, z + 150, 14, 44, 8, INK, { m: 'plastic', r: 2 }) }
+export const basin: Draw = (k, p, w, d, h) => {
+  const top = h - 110; k.box(18, 0, 240, w - 36, d - 40, top - 240, '#c9a678', { m: 'wood' }); const n = p.doors ?? 1; for (let i = 0; i < n; i++) { const fw = (w - 36) / n; k.box(18 + i * fw + 1.5, d - 40, 242, fw - 3, 19, top - 246, '#c9a678', { m: 'wood', r: 2.2 }); k.dial(18 + i * fw + (i % 2 ? 34 : fw - 34), d - 12, top - 60, 12, 18, INK, 'metal') }
+  k.vessel(w / 2, d / 2, 0, w, d, [[0.94, 0.9, top], [1, 1, top + 22], [1, 1, h - 5], [0.99, 0.985, h], [0.84, 0.72, h], [0.82, 0.69, h - 8], [0.7, 0.52, h - 72], [0.3, 0.2, h - 88], [0, 0, h - 88]], PORCELAIN, 'ceramic', 7, [0, 0, 0, 0, 26, 26, 26, 26, 26]); k.cyl(w / 2, d / 2 + 26, h - 88, 26, 4, STEEL, { m: 'chrome' }); tap(k, w / 2, 42, h, 130, STEEL); soaps(k, w - 60, 44, h)
+}
+export const vanity: Draw = (k, _p, w, d, h, color) => {
+  const z = 380, top = h - 24, n = Math.round(w / 19), s = w / n; k.box(0, 0, z, w, d - 16, top - z, shade(color, 0.9)); for (let i = 0; i < n; i++) k.rod([i * s + s / 2, d - 15, z + 2], [i * s + s / 2, d - 15, top - 6], s * 0.46, color, 'wood'); for (let y = s; y < d - 20; y += s) for (const x of [0, w]) k.rod([x, y, z + 2], [x, y, top - 6], s * 0.44, color, 'wood')
+  k.box(1, d - 6, z + (top - z) * 0.5 - 3, w - 2, 5, 6, shade(color, 0.35), { m: 'plastic', r: 0 }); k.box(-4, 0, top, w + 8, d + 6, 24, '#dcd3c5', { m: 'stone', r: 3 })
+  k.lathe(w / 2 - 20, d / 2 + 18, h, [[0, 0], [92, 0], [118, 10], [168, 62], [186, 118], [184, 122], [176, 120], [160, 70], [112, 26], [30, 16], [0, 16]], PORCELAIN, 'ceramic', [1, 0.86]); k.cyl(w / 2 - 20, d / 2 + 18, h + 16, 22, 4, STEEL, { m: 'chrome' }); tap(k, w / 2 - 20, 40, h, 230); soaps(k, w - 52, 60, h)
+  k.box(w - 128, d - 160, h, 96, 120, 9, '#b8915f', { m: 'wood', r: 3 }); k.soft(w - 118, d - 145, h + 9, 74, 50, 24, '#e8dcc4', { r: 9, crown: 2, wrinkle: 0, m: 'plastic' })
+}
+export const washer: Draw = (k, p, w, d, h, color) => {
+  const c = color === '#f3f1ec' ? '#f7f6f3' : color; k.box(0, 0, 12, w, d - 18, h - 12, c, { r: 7 }); for (const x of [40, w - 40]) for (const y of [40, d - 70]) k.cyl(x, y, 0, 20, 14, INK, { m: 'plastic' })
+  if (p.id === 'dishwasher') { k.box(2, d - 20, 90, w - 4, 20, h - 205, c, { r: 4 }); k.box(2, d - 20, h - 112, w - 4, 20, 108, c, { r: 4 }); k.box(w / 2 - 110, d - 4, h - 74, 220, 6, 34, '#2b2d30', { m: 'plastic', r: 2 }); k.box(w - 160, d - 0.6, h - 72, 96, 1.2, 26, '#0f1012', { m: 'gloss', r: 0 }); return }
+  const x = w / 2, y = d, z = h * 0.47; k.box(3, d - 20, 16, w - 6, 18, h - 132, c, { r: 5 }); k.box(3, d - 20, h - 112, w - 6, 20, 108, c, { r: 5 }); k.box(18, d - 3, 22, w - 36, 3, 66, shade(c, 0.97), { r: 1 }); k.box(w - 96, d - 1.4, 36, 60, 2, 38, shade(c, 0.92), { r: 1 })
+  k.dial(x, y - 2, z, 236, 16, '#d5d7d9', 'metal'); k.dial(x, y + 8, z, 222, 14, '#23262a', 'plastic'); k.tube(Array.from({ length: 32 }, (_, i): V3 => [x + Math.cos(i * 0.19635) * 212, y + 16, z + Math.sin(i * 0.19635) * 212]), 15, '#c9cccf', 'chrome', true); k.dial(x, y + 14, z, 198, 10, '#16181b', 'plastic'); k.ball(x, y + 12, z - 160, 320, 46, 320, '#1b2126', 'gloss'); k.box(x - 236, y + 10, z - 46, 34, 22, 92, '#b9bcc0', { m: 'metal', r: 8 })
+  k.box(22, d - 1, h - 100, 172, 5, 84, shade(c, 0.985), { r: 3 }); k.box(40, d + 3, h - 40, 136, 3, 14, shade(c, 0.86), { r: 1 }); k.dial(x - 10, d + 10, h - 58, 40, 24, '#d8dadc', 'chrome'); k.dial(x - 10, d + 23, h - 58, 33, 4, '#f4f3f0', 'plastic'); k.box(x - 12, d + 25, h - 34, 4, 1.4, 11, INK, { m: 'plastic', r: 0 })
+  k.box(w - 236, d - 0.6, h - 94, 210, 1.8, 72, '#0e1012', { m: 'gloss', r: 0 }); for (let i = 0; i < 6; i++) k.box(w - 222 + i * 32, d + 1, h - 60, 18, 0.7, 2.6, '#dfe8ea', { m: 'gloss', r: 0 }); k.box(w - 122, d + 1, h - 48, 58, 0.7, 17, '#bfeaf0', { m: 'gloss', r: 0 }); k.dial(w - 48, d + 1, h - 42, 9, 2, '#dfe8ea', 'plastic')
+}

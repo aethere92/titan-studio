@@ -1,0 +1,37 @@
+.wrap { position: absolute; inset: 0; }
+.svg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; background: var(--sheet); }
+.svg:active { cursor: grabbing; }
+.svg[data-measuring] { cursor: crosshair; }
+.svg text { font-family: inherit; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.item { cursor: move; stroke: var(--ink); stroke-width: 7; stroke-opacity: .5; }
+.openings { pointer-events: none; }
+.line { fill: none; stroke: var(--ink); stroke-width: 9; }
+.leaf { fill: none; stroke: var(--ink); stroke-width: 28; }
+.swing { fill: none; stroke: var(--ink); stroke-width: 8; stroke-dasharray: 40 30; opacity: .55; }
+.labels, .chain, .gap, .measure { pointer-events: none; }
+.labels text { paint-order: stroke; stroke: rgb(255 255 255 / .82); stroke-width: 3.5px; stroke-linejoin: round; }
+.name { font-weight: 650; fill: var(--ink); }
+.sub { fill: var(--ink-2); font-weight: 500; }
+.chain line { stroke: var(--ink-3); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.chain rect { fill: var(--sheet); }
+.chain text { fill: var(--ink-2); }
+.gap line { stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.gap rect { fill: var(--accent); }
+.gap text { fill: #fff; font-weight: 650; }
+.measure line, .measure circle { stroke: var(--warn); fill: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.measure rect { fill: var(--warn); }
+.measure text { fill: #fff; font-weight: 650; stroke: none; }
+.sel rect, .bad rect, .sel line, .bad line { fill: none; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.bad rect, .bad line { stroke: var(--danger); }
+.bad rect { fill: rgb(192 54 44 / .12); }
+.handle { cursor: grab; }
+.handle circle:nth-child(2) { fill: #fff; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.aabb { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; opacity: .5; pointer-events: none; }
+.walker { pointer-events: none; }
+.walker path { fill: var(--accent); opacity: .28; }
+.walker circle { fill: var(--accent); stroke: #fff; stroke-width: 2.5; }
+.hint { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; margin: 0; padding: 8px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; }
+.handle path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .handle:hover circle:nth-child(2) { fill: var(--accent-soft); }
+.angle { pointer-events: none; } .angle rect { fill: var(--ink); stroke: none; } .angle text { fill: #fff; font-weight: 650; }
+.focus { pointer-events: none; } .focus line { stroke: var(--warn); stroke-width: 3px; vector-effect: non-scaling-stroke; } .focus circle { fill: var(--warn); } .focus rect { fill: var(--warn); } .focus text { fill: #fff; font-weight: 650; }
+.marked { fill: rgb(91 59 181 / .1); stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; pointer-events: none; }

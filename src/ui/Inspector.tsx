@@ -1,0 +1,61 @@
+import { ArrowUpRight, ChevronDown, ChevronUp, CopyPlus, RotateCcw, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { productById, swatches } from '../catalog/products'
+import { roomAt } from '../model/house'
+import { gaps, issues } from '../model/placement'
+import type { Item, Side } from '../model/types'
+import { dims } from '../model/units'
+import { duplicateItem, nudge, patchItem, removeItem, rotateItem, select, useDesign, useHouse, useStore } from '../state/store'
+import { isPhone } from './responsive'
+import { Btn, CmField, cx, IconBtn } from './kit'
+import s from './Inspector.module.css'
+
+const sideName: Record<Side, string> = { w: 'Stânga', e: 'Dreapta', n: 'Sus', s: 'Jos' }
+const turn = (v: number) => ((v % 360) + 360) % 360
+export function Inspector({ item }: { item: Item }) {
+  const house = useHouse(), items = useDesign().items, p = productById(item.product)!
+  const [open, setOpen] = useState(() => !isPhone() && useStore.getState().view !== 'split')
+  const bad = useMemo(() => issues(item, house, items, item.id), [item, house, items])
+  const free = useMemo(() => gaps(item, house, items, item.id), [item, house, items])
+  const room = roomAt(house, item.x, item.y)
+  const setGap = (side: Side, mm: number) => {
+    const g = free.find((x) => x.side === side)!, d = Math.max(0, mm) - g.dist
+    patchItem(item.id, side === 'w' ? { x: item.x + d } : side === 'e' ? { x: item.x - d } : side === 'n' ? { y: item.y + d } : { y: item.y - d })
+  }
+  const field = (label: string, value: number, set: (v: number) => void, o: Partial<Parameters<typeof CmField>[0]> = {}) => <CmField key={label} label={label} value={value} onCommit={set} onStep={(v) => nudge(() => set(v))} {...o} />
+  return (
+    <aside data-drawer className={s.card} data-open={open || undefined} aria-label={`Obiect selectat: ${p.name}`}>
+      <div className={s.head}>
+        <div><h2>{p.name}</h2>{/* One line that changes its text, so a warning never moves the drawer or the picture above it. */}
+          <p role="status" className={cx(bad.length > 0 && s.bad)} title={bad.map((b) => b.text).join('\n') || undefined}>{bad.length ? <><TriangleAlert />{bad.map((b) => b.text).join(' · ')}</> : [p.brand, room?.name, dims(item)].filter(Boolean).join(' · ')}</p></div>
+        <Btn icon aria-label="Deselectează" onClick={() => select(null)}><X /></Btn>
+      </div>
+      <div className={s.turn}>
+        <IconBtn label="Rotește 90° spre stânga" tone="soft" onClick={() => rotateItem(item.id, -90)}><RotateCcw /></IconBtn>
+        <input type="range" min={0} max={360} step={5} value={item.rot} aria-label="Rotire" style={{ '--at': `${(item.rot / 360) * 100}%` } as React.CSSProperties} onChange={(e) => { const v = Number(e.target.value); nudge(() => patchItem(item.id, { rot: turn(v) })) }} />
+        <IconBtn label="Rotește 90° spre dreapta" tone="soft" onClick={() => rotateItem(item.id, 90)}><RotateCw /></IconBtn>
+        {field('Unghi', item.rot, (v) => patchItem(item.id, { rot: turn(v) }), { unit: '°', min: -360, hideLabel: true })}
+      </div>
+      <div className={s.actions}>
+        <Btn tone="soft" onClick={() => duplicateItem(item.id)}><CopyPlus />Copie</Btn>
+        <Btn tone="danger" onClick={() => removeItem(item.id)}><Trash2 />Șterge</Btn>
+        <Btn aria-expanded={open} onClick={() => setOpen(!open)}>Detalii{open ? <ChevronDown /> : <ChevronUp />}</Btn>
+      </div>
+      <div className={s.details}>
+        <h3>Spațiu liber în jur, ca pe plan</h3>
+        <div className={s.grid2}>
+          {(['w', 'e', 'n', 's'] as Side[]).map((side) => { const g = free.find((x) => x.side === side); return g ? field(sideName[side], g.dist, (v) => setGap(side, v)) : <span key={side} /> })}
+          {field('De la podea', item.z, (v) => patchItem(item.id, { z: Math.min(v, 5000) }))}
+        </div>
+        {p.brand ? null : <>
+          <h3>Dimensiuni</h3>
+          <div className={s.grid3}>{([['w', 'Lățime'], ['d', 'Adâncime'], ['h', 'Înălțime']] as const).map(([k, label]) => field(label, item[k], (v) => patchItem(item.id, { [k]: Math.min(v, k === 'h' ? 5000 : 8000) }), { min: 10 }))}</div>
+        </>}
+        {!p.model && <><h3>Culoare</h3>
+          <div className={s.colors}>{swatches.map((c) => <button key={c} type="button" style={{ background: c }} aria-label={`Culoare ${c}`} aria-pressed={(item.color ?? p.color) === c} className={cx((item.color ?? p.color) === c && s.on)} onClick={() => patchItem(item.id, { color: c })} />)}</div></>}
+        {p.url && <a className={s.shop} href={p.url} target="_blank" rel="noopener noreferrer">Vezi la {p.brand}<ArrowUpRight /></a>}
+        <p className={s.tip}>Derulează peste o valoare ca să o schimbi cu 1 cm. Cu Shift, 10 cm. Cu Alt, 1 mm.</p>
+      </div>
+    </aside>
+  )
+}

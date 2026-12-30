@@ -1,0 +1,24 @@
+import type * as T from 'three'
+import { productById } from '../catalog/products'
+import type { Item } from '../model/types'
+import { bedCover, draws, Kit } from './detail'
+import { materials } from './materials'
+
+export interface Piece { geometry: T.BufferGeometry; material: T.Material; shadow: boolean }
+const cache = new Map<string, Piece[]>()
+/** Kinds whose copies differ from each other: two bookcases side by side never hold the same books. */
+const varied = new Set(['shelf', 'plant', 'sofa', 'corner', 'picture', 'bed'])
+const mark = (id: string) => { let n = 7; for (const c of id) n = (n * 31 + c.charCodeAt(0)) % 9973; return n }
+/** `loaded`: the detailed model is on screen, so only what it lacks (bedding) is still drawn. */
+export function itemPieces(i: Pick<Item, 'product' | 'w' | 'd' | 'h' | 'color'> & { id?: string; x?: number; y?: number }, loaded = false): Piece[] {
+  const p = productById(i.product); if (!p || (loaded && p.kind !== 'bed')) return []
+  const seed = mark(p.id) + (varied.has(p.kind) && i.x !== undefined ? 1 + (mark(i.id ?? '') % 6) : 0), key = [p.id, i.w, i.d, i.h, i.color, loaded, seed].join('|')
+  let out = cache.get(key)
+  if (!out) {
+    const k = new Kit(i.w, i.d, i.h, seed); (loaded ? bedCover : draws[p.kind])(k, p, i.w, i.d, i.h, i.color ?? p.color)
+    out = [...k.out].filter(([, b]) => !b.empty).map(([skin, b]) => ({ geometry: b.build(), material: materials[skin], shadow: !['glass', 'led', 'screen'].includes(skin) && i.h > 40 }))
+    if (cache.size > 250) cache.clear()
+    cache.set(key, out)
+  }
+  return out
+}

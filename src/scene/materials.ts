@@ -1,0 +1,47 @@
+import * as T from 'three'
+import ashUrl from '../assets/ash.webp'
+import oakUrl from '../assets/oak.webp'
+import plasterUrl from '../assets/plaster.webp'
+import screenUrl from '../assets/screen.webp'
+import spinesUrl from '../assets/spines.webp'
+import stoneUrl from '../assets/stone.webp'
+import tideUrl from '../assets/tide.webp'
+import { lit } from './gi'
+import { software } from './quality'
+import type { Skin } from './skins'
+import { books, cloth, keyboard, prints, texture, wallTiles } from './textures'
+
+/** Without a graphics card, plain diffuse surfaces cost half as much. */
+export const surface = ({ roughness, metalness, bumpMap, bumpScale, ...o }: T.MeshStandardMaterialParameters): T.Material =>
+  software ? new T.MeshLambertMaterial(o) : lit(new T.MeshStandardMaterial({ ...o, roughness, ...(metalness ? { metalness } : {}), ...(bumpMap ? { bumpMap, bumpScale } : {}) }))
+const std = (o: T.MeshStandardMaterialParameters) => surface({ vertexColors: true, ...o })
+const oak = texture(oakUrl, 0.75), ash = texture(ashUrl, 0.8), linen = cloth(4, 5.5, 13, 253), knit = cloth(8, 3.2, 26, 252), plaster = texture(plasterUrl, 0.7, false)
+export const materials: Record<Skin, T.Material> = {
+  matte: Object.assign(std({ roughness: 0.94, bumpMap: plaster, bumpScale: 0.5 }), { shadowSide: T.DoubleSide }),
+  lacquer: std({ roughness: 0.42 }),
+  wood: std({ color: new T.Color(0.95, 1, 1.15), roughness: 0.52, map: oak, bumpMap: oak, bumpScale: 0.5 }),
+  walnut: std({ color: new T.Color(0.97, 1, 1.06), roughness: 0.5, map: ash, bumpMap: ash, bumpScale: 0.6 }),
+  fabric: std({ roughness: 1, map: linen, bumpMap: linen, bumpScale: 1.4, side: T.DoubleSide }),
+  knit: std({ roughness: 1, map: knit, bumpMap: knit, bumpScale: 3.5, side: T.DoubleSide }),
+  leaf: std({ roughness: 0.5, side: T.DoubleSide }),
+  metal: std({ roughness: 0.34, metalness: 0.85 }),
+  chrome: std({ roughness: 0.12, metalness: 1 }),
+  mirror: std({ roughness: 0.03, metalness: 1 }),
+  ceramic: std({ roughness: 0.16, side: T.DoubleSide }),
+  plastic: std({ roughness: 0.6 }),
+  gloss: std({ roughness: 0.08 }),
+  stone: std({ roughness: 0.34, map: texture(stoneUrl, 1.2) }),
+  marble: std({ roughness: 0.2, map: texture(stoneUrl, 0.7) }),
+  tile: std({ roughness: 0.4, map: wallTiles() }),
+  glass: surface({ color: '#d5e6ea', transparent: true, opacity: 0.1, roughness: 0.04, depthWrite: false }),
+  tide: std({ roughness: 0.9, map: texture(tideUrl) }),
+  spines: std({ roughness: 0.5, map: texture(spinesUrl) }),
+  books: std({ roughness: 0.62, map: books() }),
+  prints: std({ roughness: 0.8, map: prints() }),
+  keys: std({ roughness: 0.6, map: keyboard() }),
+  screen: new T.MeshBasicMaterial({ map: texture(screenUrl), color: new T.Color(1.15, 1.15, 1.15) }),
+  paper: std({ roughness: 1, emissive: '#ffdcae', emissiveIntensity: 0.9, side: T.DoubleSide }),
+  led: new T.MeshBasicMaterial({ color: new T.Color(4.2, 3, 1.75) }),
+  glow: new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(2.6, 2.3, 1.8) }),
+}
+export type { Skin }
