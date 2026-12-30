@@ -1,0 +1,21 @@
+﻿.layouts {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 3;
+}
+.warning {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff1dc;
+  color: #863c13;
+  font-size: 12px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  width: max-content;
+  max-width: 90vw;
+  white-space: normal;
+}

@@ -1,0 +1,22 @@
+<!doctype html><html lang="ro"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Titan Studio · Acces privat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#203731;color:#253831;font:15px system-ui}
+main{width:min(92vw,410px);background:#faf9f5;padding:38px;border-radius:22px;box-shadow:0 28px 80px #091c1766}small{letter-spacing:.18em;font-weight:650;color:#637a6e}h1{font:42px Georgia;margin:12px 0 32px}input,button{font:inherit;width:100%;padding:14px;border:1px solid #d3dbd5;border-radius:10px;margin-top:8px}button{background:#215447;color:white;cursor:pointer;margin-top:16px}output{display:block;font-size:13px;margin-top:14px}svg{display:block;margin-bottom:32px}
+</style><main><svg width="52" height="52" viewBox="0 0 52 52" stroke="#215447" fill="none" stroke-width="2"><path d="M3 14 26 2l23 12v24L26 50 3 38zM3 14l23 12 23-12M26 26v24M15 20v12l11 6 11-6V20M15 20l11-6 11 6"/></svg><small>SPAȚIU PRIVAT</small><h1>Titan Studio</h1>
+<form><label>Parola de acces<input required type="password" autocomplete="current-password" autofocus></label><button>Deschide studioul →</button><output aria-live="polite"></output></form></main>
+<script>
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault()
+ const [input,button,out]=e.target.elements
+ button.disabled=true;out.textContent='Se deblochează…'
+ try{
+ const data=Uint8Array.from(atob('PAYLOAD'),c=>c.charCodeAt(0))
+ const source=await crypto.subtle.importKey('raw',new TextEncoder().encode(input.value),'PBKDF2',false,['deriveKey'])
+ input.value=''
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(0,16),iterations:600000,hash:'SHA-256'},source,{name:'AES-GCM',length:256},false,['decrypt'])
+ const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.subarray(28))
+ const html=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+ document.open();document.write(html);document.close()
+ }catch(err){button.disabled=false;out.textContent=err.name==='OperationError'?'Parolă incorectă sau fișier deteriorat.':'Folosește un browser modern și HTTPS.';input.focus()}
+}
+</script></html>

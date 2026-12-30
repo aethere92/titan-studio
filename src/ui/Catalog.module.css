@@ -1,0 +1,102 @@
+:global(#studioEdit) .grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+:global(#studioEdit) .grid button {
+  height: auto;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  background: #f4f3ef;
+  border: 1px solid transparent;
+  padding: 8px 8px 10px;
+  border-radius: 12px;
+}
+:global(#studioEdit) .grid button:hover {
+  border-color: var(--brand);
+  background: #e8f0e9;
+}
+.grid strong {
+  font-size: 12px;
+}
+.grid span {
+  font-size: 10px;
+  color: #51655c;
+}
+.grid img {
+  width: 100%;
+  aspect-ratio: 200/148;
+  object-fit: contain;
+}
+
+@media (max-width: 640px) {
+  :global(#studioEdit) .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+:global(#studioEdit) .grid article {
+  display: flex;
+  flex-direction: column;
+  background: #f4f3ef;
+  border-radius: 12px;
+  min-width: 0;
+}
+:global(#studioEdit) .grid article button {
+  flex: 1;
+  width: 100%;
+  height: auto;
+  justify-content: start;
+  position: relative;
+  padding: 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+:global(#studioEdit) .grid .add {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  color: var(--brand);
+  background: white;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  padding: 4px;
+}
+:global(#studioEdit) .grid a,
+:global(#studioEdit .productLink) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  gap: 4px;
+  color: #17574b;
+  font-size: 12px;
+  font-weight: 700;
+  border-top: 1px solid #0001;
+}
+.filters {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 4px;
+}
+:global(#studioEdit) .filters :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  font-size: 12px;
+  padding: 4px;
+}
+.count {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+@media (max-width: 480px) {
+  :global(#studioEdit) .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

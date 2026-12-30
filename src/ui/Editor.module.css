@@ -1,0 +1,285 @@
+:global(#app #studioEdit) .header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px 36px auto;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 12px 0;
+  background: #fff;
+  border-bottom: 1px solid #dfe6e2;
+}
+.header b {
+  display: none;
+}
+:global(#app.browsing #studioEdit) .header {
+  display: flex;
+  padding-bottom: 10px;
+  justify-content: space-between;
+}
+:global(#app.browsing) .header b {
+  display: block;
+  font-size: 16px;
+}
+:global(#app.browsing) .header :is(.tabs, .room) {
+  display: none;
+}
+:global(#app #studioEdit) .header button {
+  padding: 0;
+  min-width: 0;
+  height: 38px;
+  gap: 4px;
+}
+:global(#app #studioEdit) .header :global(#endEdit) {
+  padding-inline: 10px;
+  width: auto;
+  min-width: 68px;
+}
+:global(#app #studioEdit) .header .room {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+  color: #235646;
+}
+:global(#app #studioEdit) .room select {
+  width: 100%;
+  border: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: inherit;
+  min-width: 0;
+  text-overflow: ellipsis;
+  padding: 0;
+  background: transparent;
+}
+.tabs {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 2px -6px 0;
+}
+:global(#app #studioEdit) .tabs button {
+  position: relative;
+  flex-direction: column;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: #60716c;
+  border-radius: 0;
+  height: 56px;
+}
+:global(#app #studioEdit) .tabs button[aria-pressed='true'] {
+  color: #145a49;
+  border-color: #1d6c58;
+  background: #f1f7f4;
+  border-radius: 8px 8px 0 0;
+}
+.tabs button i {
+  position: absolute;
+  background: #d58335;
+  right: 13%;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.stack,
+.share,
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.stack small {
+  overflow-wrap: anywhere;
+}
+:global(#app #studioEdit) .items button {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  background: #f5f6f3;
+  border: 0;
+  font-weight: 500;
+  min-height: 40px;
+  height: auto;
+  padding: 8px 10px;
+}
+.itemTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+:global(#app #studioEdit) .itemTitle select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  font-weight: 650;
+  color: #203733;
+}
+.share {
+  border-radius: 14px;
+  background: #eff5f1;
+  padding: 13px;
+  color: #164b3c;
+}
+.share b {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+:global(#app #studioEdit) .share button {
+  background: white;
+  color: #16574b;
+}
+:global(#app #studioEdit) .share :global(#sharePlan) {
+  background: #195f50;
+  color: white;
+}
+:global(#app #studioEdit) .share input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #16574b;
+}
+.details {
+  border-top: 1px solid #e3e7e5;
+}
+.details summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  min-height: 46px;
+  list-style: none;
+  color: #364f46;
+  font-size: 13px;
+  font-weight: 600;
+}
+.details summary::-webkit-details-marker {
+  display: none;
+}
+.details summary svg:last-child {
+  margin-left: auto;
+}
+.details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+:global(#app #studioEdit) .stack button,
+:global(#app #studioEdit) .share button {
+  min-height: 40px;
+  height: auto;
+  white-space: normal;
+  padding: 6px;
+  gap: 5px;
+}
+:global(#app #studioEdit) .stack svg,
+:global(#app #studioEdit) .share svg {
+  width: 16px;
+  height: 16px;
+}
+:global(#app #studioEdit #conflict) {
+  color: #9e482d;
+}
+:global(#app #studioEdit) {
+  scroll-padding-top: 124px;
+}
+@media (max-width: 820px), (pointer: coarse) {
+  :global(#app #studioEdit) .header {
+    grid-template-columns: minmax(0, 1fr) 40px 40px auto;
+    padding: 6px 9px 0;
+    gap: 3px;
+  }
+  :global(#app #studioEdit) .header .room svg {
+    display: none;
+  }
+  :global(#app #studioEdit) .header button {
+    height: 44px;
+  }
+  :global(#app #studioEdit) .tabs button {
+    height: 52px;
+  }
+  :global(#app #studioEdit) .header :global(#endEdit) {
+    padding: 0 6px;
+  }
+}
+
+.types,
+.applied {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.types {
+  padding: 4px;
+  background: #eff2ed;
+  border-radius: 12px;
+}
+:global(#app #studioEdit) .types button {
+  flex: 1;
+  background: none;
+  border: 0;
+  padding: 4px;
+  min-width: 0;
+}
+:global(#app #studioEdit) .types [aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 2px 6px #20373313;
+  color: #14604a;
+}
+.applied {
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 650;
+}
+.samples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+:global(#app #studioEdit) .samples button {
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px 4px 8px;
+  white-space: normal;
+  text-align: left;
+  border: 1px solid #e3e5e1;
+}
+:global(#app #studioEdit) .samples [aria-pressed='true'] {
+  background: #e8f4ec;
+  border-color: #1b6956;
+}
+.samples i {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border: 0;
+  display: flex;
+  align-items: start;
+  justify-content: end;
+  aspect-ratio: 1.75;
+  border-radius: 7px;
+  padding: 5px;
+}
+.samples svg {
+  border-radius: 50%;
+  background: #16574b;
+  color: white;
+  padding: 3px;
+  width: 22px;
+  height: 22px;
+}
+.samples small,
+.samples b {
+  padding-inline: 3px;
+  font-size: 12px;
+}

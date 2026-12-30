@@ -1,0 +1,15 @@
+﻿node_modules/
+private/
+dist/
+.env*
+*.log
+coverage/
+playwright-report/
+test-results/
+*.local
+*.pem
+*.key
+/*.json
+!/package.json
+!/package-lock.json
+!/tsconfig.json
