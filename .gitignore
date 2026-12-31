@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 private/
 dist/
 .env*
@@ -13,3 +13,6 @@ test-results/
 !/package.json
 !/package-lock.json
 !/tsconfig.json
+
+supabase/.temp/
+supabase/.branches/

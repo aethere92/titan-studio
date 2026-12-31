@@ -1,0 +1,14 @@
+.body, .body form, .body label {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.body {min-width:0;font-size:14px}
+.body label {font-weight:600;gap:6px}
+.body input {border:1px solid var(--line);border-radius:9px;padding:10px;font-size:16px;min-width:0;min-height:44px;background:var(--surface)}
+.body p,.body small {color:var(--ink-2);line-height:1.45}
+.body small {display:block;font-size:13px;font-weight:450;margin-top:3px}
+.body small button {color:var(--accent);font-weight:600}
+.body [role=alert] {color:var(--danger)}
+.row,.status {display:flex;align-items:center;text-align:left;gap:12px;padding:10px 6px;border-top:1px solid var(--line);min-height:48px}
+.row span,.status span {flex:1;overflow-wrap:anywhere;font-weight:600}
+.status {border:0;border-radius:12px;padding:14px;background:var(--accent-soft);color:var(--accent)}
+.row svg,.status svg {flex:none;width:19px;height:19px}
+button.row:hover {background:var(--hover);border-radius:8px}
+.create {padding:14px;background:var(--sheet);border-radius:12px}

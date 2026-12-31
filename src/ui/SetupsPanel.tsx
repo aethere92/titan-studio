@@ -17,6 +17,7 @@ import { isPhone } from './responsive'
 import s from './SetupsPanel.module.css'
 
 export function SetupsPanel() {
+  const shared = useStore(v=>v.cloud)
   const a = useApartment(), house = useHouse()
   const focus = useStore(v => v.room), incoming = useStore(v => v.incoming), saving = useStore(v => v.saving)
   const walking = useStore(v => v.view === 'walk' || (v.view === 'split' && v.splitWalk)), fly = useStore(v => v.fly)
@@ -45,7 +46,7 @@ export function SetupsPanel() {
             <Preview house={house} room={room} data={l.data} />
             <span><b>{l.favorite && <Star aria-label="Preferată" fill="currentColor" />}{l.name}</b>
               <small>{l.data.items.length} obiecte · {stamp(l.updated)}</small>
-              {on && <em><Check />Activă · {saving === 'error' ? 'Salvare eșuată' : saving === 'pending' ? 'Se salvează…' : 'Salvată local'}</em>}
+              {on && <em><Check />Activă · {saving === 'error' ? 'Salvare eșuată' : saving === 'pending' ? 'Se salvează…' : shared ? 'În cloud' : 'Salvată local'}</em>}
             </span>
           </button>
           {!preview && <LayoutMenu layout={l} only={list.length === 1} />}

@@ -1,3 +1,4 @@
+import { disconnect } from '../cloud/sync'
 import { ChecksPanel } from './ChecksPanel'
 import { useWalker } from '../state/walker'
 import { Tooltip } from 'radix-ui'
@@ -51,7 +52,7 @@ export function App() {
   useEffect(() => {
     const open = () => {
       const code = linkCode(location.hash); if (!code) return
-      decode(code).then(receive, () => toast('Linkul este incomplet sau deteriorat. Cere-l din nou.')).finally(() => history.replaceState(null, '', location.pathname + location.search))
+      decode(code).then(incoming => { disconnect(); receive(incoming) }, () => toast('Linkul este incomplet sau deteriorat. Cere-l din nou.')).finally(() => history.replaceState(null, '', location.pathname + location.search))
     }
     open(); addEventListener('hashchange', open); return () => removeEventListener('hashchange', open)
   }, [])

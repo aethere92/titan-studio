@@ -34,7 +34,18 @@ function workspace(s: State) {
 }
 
 function save() {
-  const s = useStore.getState(), state = workspace(s)
+  const s = useStore.getState()
+  const state = workspace(s)
+  if (s.cloud) {
+    // Restore only this tab's tools and viewpoint. Never replay a stale
+    // selection, undo stack or preview over a newer shared revision.
+    try {
+      sessionStorage.setItem(key + '.cloud', JSON.stringify({
+        ...state, ids: [], selection: [], incoming: null, preview: null, details: null,
+      }))
+    } catch { /* storage disabled */ }
+    return
+  }
   try {
     sessionStorage.setItem(key, JSON.stringify({ ...state, past: s.past, future: s.future }))
   } catch {
@@ -44,7 +55,7 @@ function save() {
 }
 
 function restore() {
-  const data = sessionStorage.getItem(key)
+  const data = sessionStorage.getItem(useStore.getState().cloud ? key + '.cloud' : key)
   if (!data || location.hash.startsWith('#plan=')) return
   const saved = JSON.parse(data) as ReturnType<typeof workspace> & Pick<State, 'past' | 'future'>
   const s = useStore.getState(), active = s.variants.find(v => v.id === s.activeId)!
@@ -61,7 +72,7 @@ function restore() {
   })
   // Local designs get fresh object IDs on import. Rebind history and selection
   // only if another tab hasn't changed the apartment since this snapshot.
-  if (saved.updated === active.updated && saved.ids.length === active.design.items.length) {
+  if (!s.cloud && saved.updated === active.updated && saved.ids.length === active.design.items.length) {
     const ids = new Map(saved.ids.map((id, i) => [id, active.design.items[i].id]))
     const selection = saved.selection.flatMap(id => ids.has(id) ? [ids.get(id)!] : [])
     const rebind = (raw: Design) => {
@@ -98,8 +109,12 @@ function restore() {
   if (orbit && orbit.eye.length === 3 && orbit.target.length === 3 && [...orbit.eye, ...orbit.target].every(Number.isFinite)) cameras.orbit = orbit
 }
 
-export function installSession() {
+export function restoreWorkspace() {
   try { restore() } catch { /* a stale tab must never block the apartment */ }
+}
+
+export function installSession() {
+  restoreWorkspace()
   window.addEventListener('pagehide', save)
   document.addEventListener('visibilitychange', () => { if (document.hidden) save() })
 }

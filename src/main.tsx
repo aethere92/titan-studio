@@ -1,3 +1,4 @@
+import { startCloud } from './cloud/sync'
 import '@fontsource-variable/onest/wght.css'
 import './ui/tokens.css'
 import { createRoot } from 'react-dom/client'
@@ -22,4 +23,5 @@ if (viewport) {
 }
 
 installSession()
+startCloud()
 createRoot(document.getElementById('root')!).render(<App />)

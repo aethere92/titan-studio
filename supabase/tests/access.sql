@@ -1,0 +1,57 @@
+-- Run in an isolated test database. All data is rolled back, including users.
+begin;
+insert into auth.users(id,email,email_confirmed_at) values
+('10000000-0000-4000-8000-000000000001','owner@example.invalid',now()),
+('10000000-0000-4000-8000-000000000002','editor@example.invalid',now()),
+('10000000-0000-4000-8000-000000000003','other@example.invalid',now());
+insert into titan.creators values('10000000-0000-4000-8000-000000000001');
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
+do $$
+declare pid uuid; obj jsonb;
+begin
+  select id into pid from public.titan_save(null,0,'{"name":"Private","item:desk":{"x":4}}');
+  if (select count(*) from public.titan_projects where id=pid) <> 1 then raise exception 'missing project'; end if;
+  perform public.titan_members(pid,'editor@example.invalid');
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+  begin
+    perform public.titan_save(null,0,'{"name":"Unlisted"}');
+    raise exception 'unlisted account created project';
+  exception when insufficient_privilege then null; end;
+  perform public.titan_save(pid,1,'{"item:desk":{"x":9},"item:seat":{"x":15}}');
+  begin
+    perform public.titan_members(pid,'other@example.invalid');
+    raise exception 'editor granted access';
+  exception when insufficient_privilege then null; end;
+  begin
+    begin
+    perform public.titan_save(null,0,'{"name":"Unlisted"}');
+    raise exception 'unlisted account created project';
+  exception when insufficient_privilege then null; end;
+  perform public.titan_save(pid,1,'{"name":"Overwrite"}');
+    raise exception 'stale edit accepted';
+  exception when raise_exception then if sqlerrm <> 'stale_revision' then raise; end if; end;
+  perform public.titan_save(pid,2,'{"item:desk":null}');
+  obj := public.titan_read(pid,1)->'data';
+  if obj is distinct from '{"name":"Private","item:desk":{"x":4}}'::jsonb then raise exception 'Incorrect history'; end if;
+  if public.titan_read(pid)->'data' ? 'item:desk' then raise exception 'not deleted'; end if;
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+  perform public.titan_members(pid,null,'10000000-0000-4000-8000-000000000002');
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+  if exists(select from public.titan_projects where id=pid) then raise exception 'member still sees project'; end if;
+  if exists(select from public.titan_history(pid)) then raise exception 'history visible'; end if;
+  begin
+    perform public.titan_read(pid);
+    raise exception 'member still reads data';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.titan_save(pid,3,'{"name":"Unauthorized"}');
+    raise exception 'member still writes';
+  exception when insufficient_privilege then null; end;
+end $$;
+set local role anon;
+do $$ begin
+  perform public.titan_save(null,0,'{"name":"Anonymous"}');
+  raise exception 'anonymous access';
+exception when insufficient_privilege then null; end $$;
+rollback;

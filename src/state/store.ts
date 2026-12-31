@@ -17,6 +17,7 @@ export type Panel = 'setups' | 'catalog' | 'finishes' | 'dims' | 'checks' | null
 
 
 interface State {
+  cloud: boolean
   list: boolean
   copied: number
   marquee: boolean
@@ -82,7 +83,7 @@ function restore(): Pick<State, 'variants' | 'activeId'> {
 }
 
 export const useStore = create<State>(() => ({
-  list: false, copied: 0, marquee: false, axes: false, heat: false, volumes: true,
+  cloud: false, list: false, copied: 0, marquee: false, axes: false, heat: false, volumes: true,
   ...restore(), incoming: null, preview: null, saving: 'saved', past: [], future: [], selection: [], multi: false, replacing: false, details: null, room: null,
   view: 'walk', tourFull: false, minutes: 600, fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
 }))
@@ -102,6 +103,7 @@ export const design = () => designOf(get())
 let timer: ReturnType<typeof setTimeout> | undefined
 function persist() {
   timer = undefined
+  if (get().cloud) return
   const { variants, activeId } = get()
   if (unreadable) {
     set({ saving: 'error' })
@@ -115,7 +117,9 @@ function persist() {
   catch { set({ saving: 'error' }); toast('Salvare eșuată. Verifică spațiul disponibil în browser.') }
 }
 useStore.subscribe((s, p) => {
-  if (typeof window === 'undefined' || (s.variants === p.variants && s.activeId === p.activeId)) return
+  if (s.cloud || typeof window === 'undefined' || (s.variants === p.variants && s.activeId === p.activeId)) return
+  // Returning from a shared project does not modify the local collection.
+  if (p.cloud && s.variants === local?.variants) return
   clearTimeout(timer)
   // Commit an explicit save or a configuration switch before reporting success.
   if (s.activeId !== p.activeId || p.incoming || p.preview) return persist()
@@ -389,6 +393,7 @@ const clean = { preview: null, past: [], future: [], selection: [], multi: false
 export const openVariant = (id: string) => { end(); set({ activeId: id, incoming: null, ...clean }) }
 export function createVariant(name: string, from: Design) {
   end()
+  if (get().cloud) return
   const id = uid(), a = apartment(id, name.trim().slice(0, 60) || 'Configurație nouă', from)
   const base = get().variants.find(v => v.design === from)
   if (base) a.layouts = a.layouts.map(l => ({ ...l, name: base.layouts.find(x => x.active && x.room === l.room)!.name }))
@@ -409,4 +414,39 @@ export function receive(incoming: State['incoming']) {
     incoming = { ...incoming, design: replaceRoom(base.design, room, data) }
   }
   set({ incoming, ...clean })
+}
+
+// Keep cloud data out of the local apartment collection. The original local
+// project, including its undo stack, survives connecting and disconnecting.
+let local: Pick<State, 'variants' | 'activeId' | 'past' | 'future' | 'saving'> | null = null
+export function enterCloud(project: Variant) {
+  end()
+  const { variants, activeId, past, future } = get()
+  if (!local) {
+    if (timer) { clearTimeout(timer); persist() }
+    local = { variants, activeId, past, future, saving: get().saving }
+  }
+  clipboard = []
+  set({ ...clean, cloud: true, incoming: null, copied: 0, variants: [project], activeId: project.id, saving: 'saved', panel: null })
+}
+
+export function receiveCloud(project: Variant) {
+  const s = get()
+  if (!s.cloud || s.activeId !== project.id || s.dragging || s.preview || s.incoming) return false
+  // Local undo must not revert a collaborator's work.
+  set({ variants: [project], past: [], future: [], ...validSelection(project.design) })
+  return true
+}
+
+export function leaveCloud(copy?: Variant) {
+  if (!local) return
+  end()
+  const back = local
+  clipboard = []
+  const duplicate = copy && { ...copy, id: uid(), name: (copy.name + ' · copie').slice(0, 60) }
+  set({
+    ...clean, ...back, cloud: false, copied: 0, incoming: null, panel: null,
+    ...(duplicate && { variants: [...back.variants, duplicate], activeId: duplicate.id, past: [], future: [] }),
+  })
+  local = null
 }

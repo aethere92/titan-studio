@@ -16,6 +16,30 @@ npm run thumbs     # reface imaginile din catalog după schimbarea produselor sa
 
 Folosește Node.js 24. Pe un calculator nou, clonează proiectul cu `git clone https://github.com/aethere92/titan-studio.git` și intră în folderul `titan-studio` înainte de comenzile de mai sus.
 
+## Proiecte comune în Supabase
+
+Integrarea este opțională. Pentru o instalare nouă, aplică în ordine fișierele din `supabase/migrations/` într-un proiect Supabase dedicat. Creează conturile confirmate din Authentication. Pentru fiecare persoană care poate crea proiecte, rulează în SQL Editor, înlocuind UUID-ul cu cel din Authentication.
+
+```sql
+insert into titan.creators (user_id) values ('<UUID>') on conflict do nothing;
+```
+
+În `.env.local` setează cele două valori publice din Connect și repornește Vite.
+
+```dotenv
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Pentru Pages, adaugă aceleași valori în GitHub Actions → Variables la nivelul repository-ului. Nu include tokenuri personale, parole sau chei de administrare în variabilele Vite. Fără cele două valori, aplicația funcționează local. Parola paginii și parola individuală Supabase sunt independente.
+
+1. Din meniul configurației, deschide **Proiecte în cloud**. Autentifică-te, apoi alege **Copiază în cloud**. Se copiază configurația selectată, cu amenajările și punctele de revenire numite. Originalul rămâne local.
+2. Deschide numele proiectului → **Gestionează accesul** și adaugă adresa unui cont confirmat. Proiectul apare în lista colaboratorului. Proprietarul poate retrage accesul. Copiile deja descărcate rămân pe dispozitive.
+3. Editările se salvează după terminarea gestului. Realtime anunță versiunile noi. Fiecare dispozitiv își păstrează camera și instrumentele. Schimbarea amenajării active se vede la toți membrii. Primirea modificărilor altcuiva resetează Anulează/Refă ca să nu rescrie aceste modificări.
+4. Dacă se întrerupe conexiunea, browserul păstrează editările în așteptare în stocarea locală, în clar. Redeschiderea necesită internet pentru verificarea accesului. La conflict, salvează o copie locală și redeschide proiectul comun. Din **Istoric comun** poți recupera separat oricare dintre ultimele 100 de versiuni.
+
+Rulează `supabase/tests/access.sql` într-o bază de test cu schema instalată. Testele folosesc conturi fictive într-o tranzacție anulată la final.
+
 ## Publicare pe GitHub Pages
 
 [Aplicația](https://aethere92.github.io/titan-studio/) se publică la fiecare push pe `main`. [GitHub Actions](https://github.com/aethere92/titan-studio/actions/workflows/pages.yml) rulează testele, verifică TypeScript și generează pachetul cu `npm run build:pages`. Numai fișierul criptat din `private/pages-build/` ajunge pe Pages. Compilarea obișnuită din `dist/` rămâne pentru dezvoltare, fără parolă.
@@ -28,6 +52,7 @@ Repo-ul este public. Oricine poate vedea sursele, planul și resursele și poate
 
 - `src/model`: casa și regulile, fără interfață. `sketch.ts` este singurul loc cu cotele din schiță, în milimetri. Pereții, etichetele, 3D-ul și coliziunile se calculează din el.
 - `src/catalog`: produse, dimensiuni și forme pentru plan. Modelele 3D din `src/scene/detail` sunt folosite și la generarea miniaturilor.
+- `src/cloud` — conturi, sincronizare și reconcilierea modificărilor.
 - `src/state`: variante, undo, salvare locală, linkuri.
 - `public/models`: modele detaliate, comprimate cu `node scripts/models.mjs <folder>`. Se încarcă doar când apar în variantă; până atunci se vede forma simplă.
 - `src/scene/Renderer.tsx`: în mișcare desenează o imagine rapidă, în repaus adună câteva cadre pentru umbre moi și margini netede, apoi se oprește.

@@ -1,5 +1,7 @@
+import { CloudTrigger, CloudDialog } from './Cloud'
+import { configured } from '../cloud/api'
 import { DropdownMenu as M, ToggleGroup } from 'radix-ui'
-import { Box, Check, ChevronDown, Columns2, Copy, Download, FilePlus2, Footprints, Maximize, Pencil, Redo2, Share2, SquareDashed, Trash2, Undo2, Upload } from 'lucide-react'
+import { Cloud, Box, Check, ChevronDown, Columns2, Copy, Download, FilePlus2, Footprints, Maximize, Pencil, Redo2, Share2, SquareDashed, Trash2, Undo2, Upload } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import { goRoom } from '../state/teleport'
 import { addLayout } from '../state/layoutActions'
@@ -16,6 +18,7 @@ const views: { id: View; label: string; icon: typeof Box }[] = [
 export function TopBar({ tourButton }: { tourButton?: RefObject<HTMLButtonElement | null> }) {
   const view = useStore((v) => v.view), canUndo = useStore((v) => v.past.length > 0), canRedo = useStore((v) => v.future.length > 0), incoming = useStore((v) => v.incoming)
   const preview = useStore(v => !!v.preview)
+  const [cloudOpen,setCloudOpen]=useState(false), shared=useStore(s=>s.cloud)
   const [link, setLink] = useState<string | null>(null)
   const share = async () => {
     const st = useStore.getState(), name = st.variants.find((v) => v.id === st.activeId)!.name
@@ -25,7 +28,8 @@ export function TopBar({ tourButton }: { tourButton?: RefObject<HTMLButtonElemen
   }
   return (
     <header className={s.bar}>
-      <VariantMenu disabled={preview} />
+      {shared ? <CloudTrigger onClick={()=>setCloudOpen(true)} /> : <VariantMenu disabled={preview} openCloud={()=>setCloudOpen(true)} />}
+      {cloudOpen && <CloudDialog close={()=>setCloudOpen(false)}/>}
       <ToggleGroup.Root type="single" className={s.views} value={view} onValueChange={(v) => v && useStore.setState({ view: v as View, measuring: false, marquee: false })} aria-label="Vedere">
         {/* Pointer clicks return arrows to the workspace. Keyboard users can still navigate the group. */}
         {views.map(({ id, label, icon: Icon }) => (
@@ -63,7 +67,7 @@ export function ShareBody({ url, room = false }: { url: string; room?: boolean }
   )
 }
 
-function VariantMenu({ disabled }: { disabled: boolean }) {
+function VariantMenu({ disabled, openCloud }: { disabled: boolean; openCloud:()=>void }) {
   const variants = useStore((v) => v.variants), activeId = useStore((v) => v.activeId), incoming = useStore((v) => v.incoming)
   const active = variants.find((v) => v.id === activeId)!
   const [ask, setAsk] = useState<'new' | 'copy' | 'rename' | 'delete' | null>(null)
@@ -83,6 +87,7 @@ function VariantMenu({ disabled }: { disabled: boolean }) {
         <M.Trigger asChild><Btn className={s.variant} disabled={disabled}><span>{incoming ? incoming.name : active.name}</span><ChevronDown /></Btn></M.Trigger>
         <M.Portal>
           <M.Content className={menu.menu} align="start" sideOffset={6} collisionPadding={8}>
+            {configured && <M.Item className={menu.item} onSelect={openCloud} disabled={!!incoming}><Cloud />Proiecte în cloud</M.Item>}
             <M.Label className={menu.label}>Configurații de apartament</M.Label>
             <M.RadioGroup value={incoming ? '' : activeId} onValueChange={openVariant}>
               {variants.map((v) => <M.RadioItem key={v.id} value={v.id} className={menu.item}><span className={menu.check}><M.ItemIndicator><Check /></M.ItemIndicator></span><span className={menu.text}>{v.name}</span><small>{v.design.items.length} obiecte</small></M.RadioItem>)}
