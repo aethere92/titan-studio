@@ -91,7 +91,10 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
     return () => { live = false }
   }, [scene, onReady])
   // Shadows are redrawn once per finished change, not while something is dragged.
-  useEffect(() => { if (!dragging) gl.shadowMap.needsUpdate = true; touch() }, [gl, house, design, walls, walking, room, dragging, doors, models, warm, paintRoom, surface, selected])
+  useEffect(() => { if (!dragging) gl.shadowMap.needsUpdate = true; touch() }, [gl, house, design, walls, walking, room, dragging, doors, models, warm, paintRoom, surface])
+  // Adding or removing a secondary outline leaves the first selected item unchanged.
+  // Refresh the cached frame without marking the scene's shadows dirty.
+  useEffect(touch, [selection, multi, replacing, full])
   useEffect(() => { if (active) touch() }, [active, size])
 
   const ground = useCallback((x: number, y: number, h = 0): Point | null => {

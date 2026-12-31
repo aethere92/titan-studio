@@ -45,6 +45,44 @@ async function test(mobile) {
     const hit = locator => (mobile ? locator.tap() : locator.click())
     const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('titan-studio.v3')).variants[0].design.items)
     await open()
+    if (!mobile) {
+      // Keep the camera and first selection fixed. The inspector alone can
+      // report the correct count even when the GPU still shows an old frame.
+      await hit(view('3D'))
+      await hit(button('Obiecte'))
+      await hit(button('În proiect'))
+      await p.locator('main canvas').waitFor()
+      await p.getByText('Se pregătește vederea 3D…').waitFor({ state: 'hidden' })
+      await p.evaluate(() => {
+        const gl = document.querySelector('main canvas').getContext('webgl2')
+        const draw = gl.drawArrays
+        let boxes = 0
+        gl.drawArrays = function (mode, first, count) {
+          // A selection box has 12 line segments. Count one render pass at a time.
+          if (mode === gl.LINES && count === 24 && ++boxes === 1) {
+            queueMicrotask(() => {
+              window.drawnOutlines = boxes
+              window.lastOutlineDraw = performance.now()
+              boxes = 0
+            })
+          }
+          return draw.call(this, mode, first, count)
+        }
+      })
+      const pick = async (name, count, shift = true) => {
+        await button(name).click({ modifiers: shift ? ['Shift'] : [] })
+        await p.waitForFunction(n => window.drawnOutlines === n && performance.now() - window.lastOutlineDraw > 300, count)
+      }
+      await pick('Birou reglabil 160', 1, false)
+      await pick('Scaun', 2)
+      await pick('Fotoliu', 3)
+      await pick('Scaun', 2)
+      await pick('Fotoliu', 1)
+      await p.evaluate(() => { delete document.querySelector('main canvas').getContext('webgl2').drawArrays })
+      await hit(button('Deselectează'))
+      await hit(button('Obiecte'))
+      console.log('✓ 3D outlines update without moving the camera or furniture')
+    }
     await hit(view('Plan'))
     await hit(button('Verifică'))
     await hit(button('Circulație'))
