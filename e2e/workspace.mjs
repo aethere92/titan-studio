@@ -1,9 +1,7 @@
 import { chromium, webkit } from 'playwright-core'
-import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 const pages = !process.argv[2], url = process.argv[2] ?? 'https://studio.test/titan-studio/'
-const password = pages && (process.env.STUDIO_PASSWORD ?? readFileSync('private/password.txt', 'utf8').trim())
 
 async function test(browser, mobile) {
   try {
@@ -23,8 +21,7 @@ async function test(browser, mobile) {
       if (initial) await p.goto(url)
       else await p.reload()
       if (pages) {
-        await p.locator('input[type=password]').fill(password)
-        await p.keyboard.press('Enter')
+        await p.getByRole('button',{name:'Continuă local'}).click()
       }
       await p.waitForSelector('#root header')
     }

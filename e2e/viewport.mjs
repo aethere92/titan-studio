@@ -1,10 +1,8 @@
-// Exercise the encrypted entry point, including the transition out of the password form.
+// Exercise the account entry point, including the transition out of the password form.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
 
 const url = 'https://studio.test/titan-studio/'
-const password = process.env.STUDIO_PASSWORD ?? readFileSync('private/password.txt', 'utf8').trim()
 
 // Desktop WebKit has no iOS browser bars. Change only the visible area, leaving
 // innerHeight, CSS media queries and the layout viewport at their original size.
@@ -64,9 +62,9 @@ async function test(browser, mobile) {
     if (mobile) {
       assert.ok(await input.evaluate(el => !el.matches(':focus') && parseFloat(getComputedStyle(el).fontSize) >= 16))
     }
-    await input.fill(password)
+    await input.focus()
     if (mobile) await visibleArea(page, 416, 62)
-    await page.keyboard.press('Enter')
+    await page.getByRole('button',{name:'Continuă local'}).click()
     await page.waitForSelector('#root header')
     await checkBounds(page)
     if (mobile) {

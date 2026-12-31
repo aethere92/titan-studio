@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright-core'
 
 const url = 'https://studio.test/titan-studio/'
-const password = process.env.STUDIO_PASSWORD ?? readFileSync('private/password.txt', 'utf8').trim()
 
 async function checkStage(p, touch) {
   await p.waitForFunction(() => {
@@ -37,8 +35,7 @@ async function test(browser, touch) {
     })
     await p.goto(url)
     assert.equal(await p.locator('meta[name=apple-mobile-web-app-capable]').getAttribute('content'), 'yes')
-    await p.locator('input[type=password]').fill(password)
-    await p.keyboard.press('Enter')
+    await p.getByRole('button',{name:'Continuă local'}).click()
     const button = name => p.getByRole('button', { name, exact: true })
     const enter = button('Tur pe ecran complet'), exit = button('Ieși din ecran complet')
     const press = locator => touch ? locator.tap() : locator.click()
@@ -97,8 +94,7 @@ async function test(browser, touch) {
       // A new launch from the iPhone Home Screen should not suggest installation.
       await p.evaluate(() => sessionStorage.setItem('standalone', 'yes'))
       await p.reload()
-      await p.locator('input[type=password]').fill(password)
-      await p.keyboard.press('Enter')
+      await p.getByRole('button',{name:'Continuă local'}).click()
       await enter.waitFor()
       await press(enter)
       await checkStage(p, true)

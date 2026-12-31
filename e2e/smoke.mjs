@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 // End-to-end check of the real app: node e2e/smoke.mjs [url]
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -7,11 +6,8 @@ const url = pages ? 'https://studio.test/titan-studio/' : process.argv[2] ?? 'ht
 const b = await chromium.launch({ channel: 'msedge', args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] })
 const errors = []
 async function unlock(p) {
-  if (!pages) return
-  const input = p.locator('input[type=password]')
-  const password = process.env.STUDIO_PASSWORD ?? readFileSync('private/password.txt', 'utf8').trim()
-  await input.fill(password)
-  await p.click('form button')
+  await p.getByRole('button',{name:'Continuă local'}).or(p.locator('#root header')).first().waitFor()
+  if(await p.getByRole('button',{name:'Continuă local'}).count())await p.getByRole('button',{name:'Continuă local'}).click()
   await p.waitForSelector('#root header')
 }
 const open = async (o, at = url) => {
@@ -25,12 +21,6 @@ const open = async (o, at = url) => {
     })
   }
   await p.goto(at)
-  if (pages && at === url && !o.isMobile) {
-    await p.fill('input[type=password]', 'wrong')
-    await p.click('form button')
-    await p.getByText(/Parolă incorectă/).waitFor()
-    assert.equal(await p.locator('#root').count(), 0)
-  }
   await unlock(p)
   await plan(p)
   return p
@@ -127,7 +117,7 @@ await step('schimbarea vederii cu mouse-ul păstrează săgețile pentru selecț
 let link
 await step('link de partajare', async () => {
   await p.getByRole('button', { name: 'Trimite configurația' }).click(); link = await p.getByRole('textbox', { name: 'Linkul configurației' }).inputValue(); console.log('  lungime link:', link.length)
-  assert.ok(link.includes(pages ? '#plan=v2.' : '#plan=')); await p.keyboard.press('Escape')
+  assert.ok(link.includes('#plan=')); await p.keyboard.press('Escape')
 })
 await step('cealaltă persoană vede, salvează și editează', async () => {
   const q = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, link)

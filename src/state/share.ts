@@ -30,26 +30,26 @@ export function unpack(raw: unknown): { name: string; design: Design; room?: Roo
 const b64 = (b: Uint8Array) => { let s = ''; for (const v of b) s += String.fromCharCode(v); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '') }
 const unb64 = (s: string) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
 
-// Set only inside the protected Pages build. Local Opus links remain portable.
-declare const __TITAN_LINK_KEY__: string
-export const protectedLinks = typeof __TITAN_LINK_KEY__ !== 'undefined'
-const linkKey = () => crypto.subtle.importKey('raw', unb64(__TITAN_LINK_KEY__), 'AES-GCM', false, ['encrypt', 'decrypt'])
+// Legacy v2 links use the former page password, supplied only when opening that link.
+async function legacyKey(password:string) {
+  const text=new TextEncoder()
+  const key=await crypto.subtle.importKey('raw',text.encode(password),'PBKDF2',false,['deriveKey'])
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:text.encode('titan-studio/opus/links/v2')},key,{name:'AES-GCM',length:256},false,['decrypt'])
+}
 
 export async function encode(name: string, d: Design, room?: RoomId) {
   const stream = new Blob([JSON.stringify(pack(name, d, room))]).stream().pipeThrough(new CompressionStream('deflate-raw'))
   const bytes = await new Response(stream).arrayBuffer()
-  if (!protectedLinks) return b64(new Uint8Array(bytes))
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await linkKey(), bytes)
-  return 'v2.' + b64(iv) + '.' + b64(new Uint8Array(encrypted))
+  return b64(new Uint8Array(bytes))
 }
-export async function decode(code: string) {
+export async function decode(code: string, password?: string) {
   if (code.length > MAX_LINK) throw new Error('Link prea mare')
   const parts = code.split('.')
   let bytes: BlobPart
   if (parts[0] === 'v2') {
-    if (!protectedLinks || parts.length !== 3) throw new Error('Link protejat')
-    bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(parts[1]) }, await linkKey(), unb64(parts[2]))
+    if (parts.length !== 3) throw new Error('Link protejat')
+    if(!password) throw new Error('Link protejat')
+    bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(parts[1]) }, await legacyKey(password), unb64(parts[2]))
   } else bytes = unb64(code)
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
   const chunks: Uint8Array<ArrayBuffer>[] = []; let size = 0

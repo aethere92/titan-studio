@@ -31,9 +31,9 @@ VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-Pentru Pages, adaugă aceleași valori în GitHub Actions → Variables la nivelul repository-ului. Nu include tokenuri personale, parole sau chei de administrare în variabilele Vite. Fără cele două valori, aplicația funcționează local. Parola paginii și parola individuală Supabase sunt independente.
+Pentru Pages, adaugă aceleași valori în GitHub Actions → Variables la nivelul repository-ului. Nu include tokenuri personale, parole sau chei de administrare în variabilele Vite. Fără cele două valori, aplicația funcționează local. Versiunea Pages solicită ambele variabile la compilare. Folosește conturi Supabase individuale, cu înregistrarea publică dezactivată.
 
-1. Din meniul configurației, deschide **Proiecte în cloud** și autentifică-te. La deschiderea într-o filă nouă, utilizatorii conectați văd pagina **Proiecte**. La reîncărcare se reia proiectul deschis. În editor, butonul cu dosar revine la proiecte.
+1. Autentifică-te din pagina de intrare sau alege **Continuă local** pentru proiectele din browser. La deschiderea într-o filă nouă, utilizatorii conectați văd pagina **Proiecte**. La reîncărcare se reia proiectul deschis. În editor, butonul cu dosar revine la proiecte.
 2. **Proiect nou** pornește de la apartamentul gol, schiță sau exemplul mobilat. Un proiect nou se salvează implicit în cloud, privat. Poți alege explicit stocarea locală. În **Pe dispozitiv** găsești configurațiile existente din acest browser. **Copiază în cloud** transferă o copie a tuturor amenajărilor și punctelor de revenire numite.
 3. Deschide numele proiectului → **Gestionează accesul** și adaugă adresa unui cont confirmat. Colaboratorul îl găsește în **Partajate cu mine**. Proprietarul poate retrage accesul. Copiile deja descărcate rămân pe dispozitive.
 4. Editările se salvează după terminarea gestului. Realtime anunță versiunile noi. Fiecare dispozitiv își păstrează camera și instrumentele. Schimbarea amenajării active se vede la toți membrii. Primirea modificărilor altcuiva resetează Anulează/Refă ca să nu rescrie aceste modificări.
@@ -46,11 +46,11 @@ Rulează `supabase/tests/access.sql` într-o bază de test cu schema instalată.
 
 ## Publicare pe GitHub Pages
 
-[Aplicația](https://aethere92.github.io/titan-studio/) se publică la fiecare push pe `main`. [GitHub Actions](https://github.com/aethere92/titan-studio/actions/workflows/pages.yml) rulează testele, verifică TypeScript și generează pachetul cu `npm run build:pages`. Numai fișierul criptat din `private/pages-build/` ajunge pe Pages. Compilarea obișnuită din `dist/` rămâne pentru dezvoltare, fără parolă.
+[Aplicația](https://aethere92.github.io/titan-studio/) se publică la fiecare push pe `main`. [GitHub Actions](https://github.com/aethere92/titan-studio/actions/workflows/pages.yml) rulează testele, verifică TypeScript și generează pachetul cu `npm run build:pages`. Se publică pachetul static din `private/pages-build/`. Autentificarea în Supabase controlează accesul la proiectele din cloud. Editorul local, planul și resursele sunt publice. Datele din browser, exporturile JSON și copiile noi trimise prin link sunt necriptate. Pentru proiecte private folosește **Gestionează accesul**. La deschiderea unui link vechi v2, introdu vechea parolă comună pentru decriptare locală.
 
-Pentru schimbarea parolei actualizează secretul [STUDIO_PASSWORD](https://github.com/aethere92/titan-studio/settings/secrets/actions) cu minimum 16 caractere și pornește din nou workflow-ul pe main. Nu pune parola în cod. Pentru a testa publicarea local poți folosi o parolă de test în `private/password.txt`, apoi `npm run build:pages` și `npm run test:pages` cu Microsoft Edge. Aceste teste nu cer un server. Pentru testele de rotire și de adaptare la zona vizibilă pe mobil, instalează și WebKit cu `npx playwright-core install webkit`, apoi rulează `npm run test:viewport` pe același pachet. Cu `npm run test:layouts` verifici migrarea datelor, previzualizarea, salvarea, istoricul și partajarea unei camere în Edge și WebKit.
+Din avatar → **Schimbă parola**, fiecare utilizator își poate modifica propria parolă. Pentru **Ai uitat parola?**, configurează URL-ul Pages și originile locale exacte în Authentication → URL Configuration. Livrarea prin serviciul implicit Supabase este limitată la membrii echipei Supabase. Pentru alte adrese este necesar un serviciu SMTP sau o resetare administrativă.
 
-Repo-ul este public. Oricine poate vedea sursele, planul și resursele și poate rula aplicația local. Parola protejează pagina publicată și variantele trimise prin link de pe site. Schimbarea ei face linkurile criptate anterioare incompatibile cu noua publicare. Exporturile JSON și datele din browser sunt necriptate.
+Pentru testare locală rulează `npm run build:pages`, apoi `npm run test:pages`. Cu Edge și WebKit instalate, `npm run test:viewport` verifică zona vizibilă pe mobil, iar `npm run test:layouts` verifică amenajările și partajarea.
 
 ## Structură
 

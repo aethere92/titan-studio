@@ -1,5 +1,4 @@
 import { chromium, webkit } from 'playwright-core'
-import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 const dev = process.argv[2]
@@ -34,8 +33,7 @@ async function test(mobile) {
     async function open() {
       await p.goto(url)
       if (!dev) {
-        await p.locator('input[type=password]').fill(process.env.STUDIO_PASSWORD ?? readFileSync('private/password.txt', 'utf8').trim())
-        await p.keyboard.press('Enter')
+        await p.getByRole('button',{name:'Continuă local'}).click()
       }
       await p.waitForSelector('#root header')
     }

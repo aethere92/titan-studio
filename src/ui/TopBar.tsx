@@ -7,7 +7,7 @@ import { FolderOpen, Cloud, Box, Check, ChevronDown, Columns2, Copy, Download, F
 import { useRef, useState, type RefObject } from 'react'
 import { goRoom } from '../state/teleport'
 import { addLayout } from '../state/layoutActions'
-import { makeLink, pack, unpack, protectedLinks } from '../state/share'
+import { makeLink, pack, unpack } from '../state/share'
 import { blankDesign, createVariant, deleteVariant, design, openVariant, receive, redo, renameVariant, toast, undo, useStore, type View } from '../state/store'
 import { Btn, cx, Dialog, IconBtn } from './kit'
 import { enterTourFullscreen } from './tourFullscreen'
@@ -33,7 +33,7 @@ export function TopBar({ tourButton }: { tourButton?: RefObject<HTMLButtonElemen
     <header className={s.bar}>
       <div className={s.project}>
         {user && <IconBtn label="Toate proiectele" disabled={saving || preview || !!incoming} onClick={showDashboard}><FolderOpen /></IconBtn>}
-        {shared ? <CloudTrigger onClick={() => setCloudOpen(true)} /> : <VariantMenu disabled={preview} openCloud={() => setCloudOpen(true)} />}
+        {shared ? <CloudTrigger onClick={() => setCloudOpen(true)} /> : <VariantMenu disabled={preview} openCloud={() => useWorkspace.setState({ screen: 'login' })} />}
       </div>
       {cloudOpen && <CloudDialog close={()=>setCloudOpen(false)}/>}
       <ToggleGroup.Root type="single" className={s.views} value={view} onValueChange={(v) => v && useStore.setState({ view: v as View, measuring: false, marquee: false })} aria-label="Vedere">
@@ -62,7 +62,7 @@ export function ShareBody({ url, room = false }: { url: string; room?: boolean }
   return (
     <>
       <p>Linkul conține {room ? 'doar obiectele și finisajele camerei, cu planul apartamentului' : 'o copie a configurației actuale, cu obiecte, finisaje și cote'}. Destinatarul poate salva și edita o copie. Modificările tale de după nu ajung în link.</p>
-      {protectedLinks && <p>Trimite parola studioului separat. Este necesară pentru deschiderea configurației.</p>}
+      <p className={s.warn}>Oricine are linkul poate citi copia. Pentru colaborare privată folosește „Gestionează accesul” în proiectul din cloud.</p>
       {local && <p className={s.warn}>Aplicația rulează doar pe calculatorul tău, deci linkul se deschide numai aici. După ce o publici, linkurile merg pe orice dispozitiv.</p>}
       <input ref={input} className={s.link} readOnly value={url} aria-label={room ? 'Linkul amenajării' : 'Linkul configurației'} onFocus={(e) => e.target.select()} />
       <div className={s.row}>

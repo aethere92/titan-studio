@@ -49,3 +49,6 @@
   .rail { gap: 1px; padding-inline: 2px; }
   .rail button { font-size: 10px; min-width: 0; }
 }
+
+.legacy { display:grid; gap:12px; }
+.legacy input { min-width:0; border:1px solid var(--line); padding:10px; font-size:16px; border-radius:10px; }

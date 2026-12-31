@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { end, enterCloud, leaveCloud, receiveCloud, toast, useStore } from '../state/store'
 import { type Variant } from '../state/layouts'
 import { backup, draft, draftKey } from './backup'
-import { api, ApiError, client, message, type Project } from './api'
+import { api, ApiError, client, message, matchesRecovery, recovery, type Project } from './api'
 import { deserialize, diff, merge, serialize, type Snapshot } from './document'
 
 type Phase = 'local' | 'loading' | 'saving' | 'saved' | 'offline' | 'conflict'
@@ -19,7 +19,7 @@ const update = useSync.setState
 const { getState: get } = useStore
 const resume = 'titan.cloud.current'
 interface Workspace {
-  screen: 'loading' | 'dashboard' | 'editor'
+  screen: 'loading' | 'dashboard' | 'editor' | 'login' | 'recovery' | 'expired'
   user?: { id: string; email: string }
 }
 export const useWorkspace = create<Workspace>(() => ({ screen: client ? 'loading' : 'editor' }))
@@ -313,8 +313,19 @@ async function resumeWorkspace(user: string) {
 export function startCloud() {
   if (!client) return
   let initialized = false
+  let resetting = recovery
   client.auth.onAuthStateChange((_event, session) => {
     const u = session?.user
+    if (resetting) {
+      if (_event === 'SIGNED_OUT') resetting = false
+      else if (_event === 'PASSWORD_RECOVERY' || _event === 'INITIAL_SESSION') {
+        history.replaceState(null, '', location.pathname)
+        useWorkspace.setState({ screen: matchesRecovery(session?.access_token) ? 'recovery' : 'expired', user: u ? { id: u.id, email: u.email ?? '' } : undefined })
+        initialized = true
+        resetting = false
+        return
+      } else return
+    }
     const previous = useWorkspace.getState().user?.id
     if (initialized && previous === u?.id) return
     const first = !initialized
@@ -328,7 +339,7 @@ export function startCloud() {
         } catch {
           /* optional */
         }
-      useWorkspace.setState({ screen: 'editor' })
+      useWorkspace.setState({ screen: u ? 'editor' : 'login' })
     } else if (first) {
       setTimeout(() => {
         if (useWorkspace.getState().user?.id === u.id) void resumeWorkspace(u.id)

@@ -3,7 +3,6 @@ import {
   CloudCheck,
   CloudOff,
   LoaderCircle,
-  Lock,
   UserPlus,
   History,
   FolderOpen,
@@ -14,7 +13,7 @@ import {
   Download,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, client, configured, message, type Member, type Event } from '../cloud/api'
+import { api, client, message, type Member, type Event } from '../cloud/api'
 import { disconnect, keepMine, retrySync, useSync, useWorkspace, showDashboard } from '../cloud/sync'
 import { deserialize } from '../cloud/document'
 import { toast, useApartment, useStore } from '../state/store'
@@ -78,41 +77,7 @@ export function CloudDialog({ close }: { close: () => void }) {
   return (
     <Dialog open title={title} onClose={close}>
       <div className={s.body}>
-        {!configured ? (
-          <p>Conexiunea la Supabase nu este configurată în această versiune. Amenajările locale rămân disponibile.</p>
-        ) : !user ? (
-          <form
-            onSubmit={e => {
-              e.preventDefault()
-              const f = new FormData(e.currentTarget)
-              void run(async () => {
-                const { error } = await client!.auth.signInWithPassword({
-                  email: String(f.get('email')).trim(),
-                  password: String(f.get('pass')),
-                })
-                if (error) throw error
-                close()
-              })
-            }}
-          >
-            <p>
-              Intră cu propriul cont Titan Studio. Proiectele noi se salvează automat în cloud. Configurațiile existente rămân pe
-              dispozitiv.
-            </p>
-            <label>
-              E-mail
-              <input type="email" autoComplete="username" required name="email" />
-            </label>
-            <label>
-              Parola contului
-              <input type="password" autoComplete="current-password" required name="pass" />
-            </label>
-            <Btn type="submit" tone="primary" disabled={busy}>
-              <Lock />
-              Conectează-te
-            </Btn>
-          </form>
-        ) : (
+        {user && (
           <>
             {page !== 'home' && (
               <Btn onClick={back}>
@@ -134,7 +99,7 @@ export function CloudDialog({ close }: { close: () => void }) {
                   })
                 }}
               >
-                <p>Parola contului {user.email} este separată de parola paginii.</p>
+                <p>Parola contului {user.email} trebuie să aibă cel puțin 12 caractere.</p>
                 <label>
                   Parolă nouă
                   <input type="password" name="a" minLength={12} required autoComplete="new-password" />

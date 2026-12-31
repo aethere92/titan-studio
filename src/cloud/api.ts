@@ -1,11 +1,20 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Records, Snapshot } from './document'
 
+const fragment = new URLSearchParams(location.hash.slice(1))
+// An expired link must never reset an unrelated session already open on this device.
+export function matchesRecovery(accessToken?: string) {
+  const valid = !!accessToken && fragment.get('type') === 'recovery' && fragment.get('access_token') === accessToken
+  fragment.delete('access_token')
+  fragment.delete('refresh_token')
+  return valid
+}
+export const recovery = fragment.get('type') === 'recovery' || fragment.has('error_code')
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 export const configured = !!url && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && !!key?.startsWith('sb_publishable_')
 export const client = configured
-  ? createClient(url, key, { auth: { detectSessionInUrl: false, storageKey: 'titan.auth.' + new URL(url).hostname } })
+  ? createClient(url, key, { auth: { detectSessionInUrl: recovery, storageKey: 'titan.auth.' + new URL(url).hostname } })
   : null
 export interface Project {
   id: string

@@ -1,10 +1,8 @@
 import { chromium, webkit } from 'playwright-core'
-import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-// Use the same offline encrypted bundle as test:pages, with isolated browser storage.
+// Use the same offline Pages bundle as test:pages, with isolated browser storage.
 const url = 'https://studio.test/titan-studio/'
-const password = process.env.STUDIO_PASSWORD ?? readFileSync('private/password.txt', 'utf8').trim()
 const legacy = JSON.stringify({ seed: 3, activeId: 'old', variants: [{ id: 'old', name: 'Acasă', design: {
   items: [{ product: 'speaker', x: 4802, y: 1200, owned: true }, { product: 'tv-55', x: 2700, y: 3400 }],
 } }] })
@@ -24,14 +22,15 @@ async function test(browser, mobile) {
       await p.getByRole('menuitem', { name: action }).click()
     }
     const unlock = async () => {
-      await p.locator('input[type=password]').fill(password)
-      await p.keyboard.press('Enter')
+      await p.getByRole('button',{name:'Continuă local'}).click()
       await p.getByRole('radio', { name: 'Plan', exact: true }).click()
     }
     const saved = () => p.waitForFunction(() => document.querySelector('aside')?.textContent.includes('Salvată local'))
     const check = () => p.evaluate(() => JSON.parse(localStorage.getItem('titan-studio.v3')).variants[0])
+    await p.addInitScript(s => {
+      if (!localStorage.getItem('titan-studio.v3')) localStorage.setItem('titan-studio.v2', s)
+    }, legacy)
     await p.goto(url)
-    await p.evaluate(s => localStorage.setItem('titan-studio.v2', s), legacy)
     await unlock()
     await p.locator('[data-product="speaker"]').click()
     if (mobile) await click('Detalii')
@@ -76,7 +75,7 @@ async function test(browser, mobile) {
     assert.equal((await check()).design.items.length, 2)
     await menu('Cinema', 'Trimite camera')
     const link = await p.getByRole('textbox', { name: 'Linkul amenajării' }).inputValue()
-    assert.ok(link.startsWith(url + '#plan=v2.'))
+    assert.ok(link.startsWith(url + '#plan='))
     await p.keyboard.press('Escape')
     await p.goto(link)
     await click('Salvează la mine')
