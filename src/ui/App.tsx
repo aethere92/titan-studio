@@ -1,4 +1,5 @@
-import { disconnect } from '../cloud/sync'
+import { Projects } from './Projects'
+import { disconnect, useWorkspace,showEditor } from '../cloud/sync'
 import { ChecksPanel } from './ChecksPanel'
 import { useWalker } from '../state/walker'
 import { Tooltip } from 'radix-ui'
@@ -34,6 +35,19 @@ const tabs: { id: Exclude<Panel, null>; label: string; icon: typeof Ruler }[] = 
 ]
 
 export function App() {
+  const screen=useWorkspace(s=>s.screen)
+  const user=useWorkspace(s=>s.user)
+  useEffect(()=>{
+    const open=()=>{if(linkCode(location.hash))showEditor()}
+    addEventListener('hashchange',open)
+    return ()=>removeEventListener('hashchange',open)
+  },[])
+  if(screen==='loading')return <p role="status" className={s.loading}>Se deschide Titan Studio…</p>
+  if(screen==='dashboard'&&user)return <Tooltip.Provider delayDuration={350}><Projects key={user.id}/></Tooltip.Provider>
+  return <Editor/>
+}
+
+function Editor() {
   const view = useStore((v) => v.view), panel = useStore((v) => v.panel), splitWalk = useStore((v) => v.splitWalk), room = useStore((v) => v.room)
   const selected = useSelected(), incoming = useStore((v) => v.incoming)
   const preview = useStore(v => !!v.preview), replacing = useStore(v => v.replacing)

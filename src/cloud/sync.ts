@@ -2,7 +2,8 @@ import { restoreWorkspace } from '../state/session'
 import { create } from 'zustand'
 import { end, enterCloud, leaveCloud, receiveCloud, toast, useStore } from '../state/store'
 import { type Variant } from '../state/layouts'
-import { api, ApiError, client, message } from './api'
+import { backup, draft, draftKey } from './backup'
+import { api, ApiError, client, message, type Project } from './api'
 import { deserialize, diff, merge, serialize, type Snapshot } from './document'
 
 type Phase = 'local' | 'loading' | 'saving' | 'saved' | 'offline' | 'conflict'
@@ -17,6 +18,32 @@ export const useSync = create<Status>(() => ({ phase: 'local', revision: 0, live
 const update = useSync.setState
 const { getState: get } = useStore
 const resume = 'titan.cloud.current'
+interface Workspace {
+  screen: 'loading' | 'dashboard' | 'editor'
+  user?: { id: string; email: string }
+}
+export const useWorkspace = create<Workspace>(() => ({ screen: client ? 'loading' : 'editor' }))
+const localResume = 'titan.local.current'
+export function showDashboard() {
+  disconnect()
+  try {
+    sessionStorage.removeItem(localResume)
+  } catch {
+    /* optional */
+  }
+  useWorkspace.setState({ screen: 'dashboard' })
+}
+export function showEditor() {
+  const user = useWorkspace.getState().user
+  if (user && !get().cloud)
+    try {
+      sessionStorage.setItem(localResume, user.id)
+    } catch {
+      /* optional */
+    }
+  useWorkspace.setState({ screen: 'editor' })
+}
+
 const current = () => get().variants[0]
 const paused = () => get().dragging || get().preview || get().incoming
 const changed = (a: Snapshot['data'], b: Snapshot['data']) => Object.keys(diff(a, b)).length > 0
@@ -34,11 +61,24 @@ class Editor {
   stop?: () => void
   channel?: ReturnType<NonNullable<typeof client>['channel']>
   key: string
+  savedBackup = 0
+  get project() {
+    return this.header.id
+  }
+  storeBackup() {
+    if (!this.base || this.base.revision <= this.savedBackup) return
+    this.savedBackup = this.base.revision
+    this.header = { ...this.header, name: String(this.base.data.name), revision: this.base.revision }
+    void backup.save({ user: this.user, project: this.header, snapshot: this.base }).catch(() => {
+      this.savedBackup = 0
+      if (!this.closed) toast('Nu s-a putut păstra copia de siguranță pe dispozitiv.')
+    })
+  }
   constructor(
-    readonly project: string,
+    public header: Project,
     readonly user: string,
   ) {
-    this.key = 'titan.pending.' + user + '.' + project
+    this.key = draftKey(user, this.project)
   }
   status(phase: Phase, note?: string) {
     if (this.closed) return
@@ -55,24 +95,37 @@ class Editor {
       toast('Spațiu local insuficient. Păstrează fila deschisă până se sincronizează.')
     }
   }
-  async open(resuming: boolean) {
+  async open(resuming: boolean, initial?: Snapshot) {
     end()
     this.status('loading')
     try {
-      const cached = localStorage.getItem(this.key)
-      const pending = cached ? JSON.parse(cached) : null
-      // Verify access again before opening a pending draft. Keep its original
-      // revision for reconciliation even if the server has advanced.
-      const remote = await api.read(this.project)
+      const pending = draft(this.user, this.project)
+      let remote: Snapshot
+      let offline = false
+      try {
+        remote = initial ?? (await api.read(this.project))
+      } catch (error) {
+        if (error instanceof ApiError && error.code === '42501') {
+          void backup.remove(this.user, this.project).catch(() => {})
+          throw error
+        }
+        if (!isNetworkError(error)) throw error
+        const local = await backup.read(this.user, this.project).catch(() => undefined)
+        const fallback = local?.snapshot ?? pending?.base
+        if (!fallback) throw error
+        remote = fallback
+        offline = true
+      }
       const base: Snapshot = pending?.base ?? remote
-      this.pull = remote.revision !== base.revision
+      this.pull = offline || remote.revision !== base.revision
       if (this.closed) return
       const v = deserialize(this.project, pending?.working ?? base.data)
       this.base = base
       enterCloud(v)
+      this.storeBackup()
       if (resuming) restoreWorkspace()
       try {
-        sessionStorage.setItem(resume, JSON.stringify({ id: this.project, user: this.user }))
+        sessionStorage.setItem(resume, JSON.stringify({ id: this.project, user: this.user, header: this.header }))
       } catch {
         /* optional */
       }
@@ -100,7 +153,8 @@ class Editor {
       this.poll = setInterval(() => {
         if (document.visibilityState === 'visible' && !paused() && !this.busy && !this.blocked) this.refresh()
       }, 60000)
-      await this.flush()
+      if (offline) this.status('offline', 'Copie de siguranță locală. La reconectare, editările se vor sincroniza automat.')
+      else await this.flush()
     } catch (error) {
       if (this.closed) return
       disconnect()
@@ -156,8 +210,10 @@ class Editor {
         this.status('saving')
         const info = await api.save(this.project, this.base.revision, patch)
         if (this.closed) return
+        this.header = info
         this.base = { revision: info.revision, data: next }
       }
+      this.storeBackup()
       if (!paused() && !changed(this.base.data, serialize(current()))) this.status('saved')
       else retry = true
     } catch (e) {
@@ -168,6 +224,7 @@ class Editor {
         this.status('offline', message(e))
         if (e instanceof ApiError && e.code === '42501') {
           this.blocked = true
+          void backup.remove(this.user, this.project).catch(() => {})
           toast('Acces retras. Am închis proiectul.')
           disconnect()
         }
@@ -192,11 +249,19 @@ class Editor {
   }
 }
 
+export function isNetworkError(e: unknown) {
+  if (e instanceof ApiError) return !e.code && /fetch|network|load failed|aborted/i.test(e.message)
+  if (e && typeof e === 'object' && 'code' in e)
+    return e.code === '' && 'message' in e && /fetch|network|load failed|aborted/i.test(String(e.message))
+  return e instanceof TypeError
+}
+
 let editor: Editor | undefined
-export async function connect(project: string, user: string, resuming = false) {
-  if (editor) return
-  editor = new Editor(project, user)
-  await editor.open(resuming)
+export async function connect(project: Project, user: string, resuming = false, initial?: Snapshot) {
+  if (editor || useWorkspace.getState().user?.id !== user) return
+  const next = (editor = new Editor(project, user))
+  await next.open(resuming, initial)
+  if (editor === next) showEditor()
 }
 export function disconnect(copy?: Variant, discard = false) {
   if (!editor) return
@@ -219,21 +284,55 @@ export function retrySync() {
   editor?.refresh()
 }
 
+// Creating is one explicit operation. A successful write is opened from its
+// acknowledged data, without another fetch that could fail after creation.
+export async function createProject(source: Variant, name: string) {
+  const user = useWorkspace.getState().user
+  if (!user || editor) throw new Error('No active account')
+  const data = serialize({ ...source, name: name.trim().slice(0, 60) })
+  deserialize('copy', data)
+  const project = await api.save(null, 0, data)
+  await connect(project, user.id, false, { data, revision: project.revision })
+}
+
+async function resumeWorkspace(user: string) {
+  try {
+    const last = JSON.parse(sessionStorage.getItem(resume) ?? 'null')
+    if (last?.user === user && typeof last.id === 'string') {
+      const project = last.header ?? (await api.list()).find(p => p.id === last.id)
+      if (project) await connect(project, user, true)
+    } else if (sessionStorage.getItem(localResume) === user) {
+      showEditor()
+    }
+  } catch (e) {
+    toast(message(e))
+  }
+  if (useWorkspace.getState().screen === 'loading') showDashboard()
+}
+
 export function startCloud() {
   if (!client) return
   let initialized = false
   client.auth.onAuthStateChange((_event, session) => {
-    const user = session?.user.id
-    if (editor && editor.user !== user) disconnect()
-    if (initialized) return
+    const u = session?.user
+    const previous = useWorkspace.getState().user?.id
+    if (initialized && previous === u?.id) return
+    const first = !initialized
     initialized = true
-    if (!user || location.hash.startsWith('#plan=') || get().incoming) return
-    try {
-      const last = JSON.parse(sessionStorage.getItem(resume) ?? 'null')
-      if (last?.user === user && typeof last.id === 'string')
-        setTimeout(() => void connect(last.id, user, true).catch(e => toast(message(e))), 0)
-    } catch {
-      /* no saved session */
-    }
+    if (editor && editor.user !== u?.id) disconnect()
+    useWorkspace.setState({ user: u ? { id: u.id, email: u.email ?? '' } : undefined })
+    if (!u || location.hash.startsWith('#plan=') || get().incoming) {
+      if (!u)
+        try {
+          sessionStorage.removeItem(localResume)
+        } catch {
+          /* optional */
+        }
+      useWorkspace.setState({ screen: 'editor' })
+    } else if (first) {
+      setTimeout(() => {
+        if (useWorkspace.getState().user?.id === u.id) void resumeWorkspace(u.id)
+      }, 0)
+    } else showDashboard()
   })
 }

@@ -1,0 +1,82 @@
+.dashboard {
+ height:100%; overflow:auto; background:#f9f8fc; overscroll-behavior:contain;
+ padding-bottom:calc(40px + env(safe-area-inset-bottom));
+}
+.wrap {width:min(1160px,100%);margin:auto;padding-inline:max(36px,env(safe-area-inset-left)) max(36px,env(safe-area-inset-right))}
+.header {background:white;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.header .wrap,.heading,.heading>div,.brand,.account,.caption,.tabs button,.notice {display:flex;align-items:center;gap:10px}
+.header .wrap,.heading,.caption {justify-content:space-between}
+.header .wrap {min-height:74px}
+.brand {font-size:19px;font-weight:730;letter-spacing:-.7px;white-space:nowrap}
+.brand span,.account b,.tabs small{display:grid;place-items:center}
+.brand span{width:34px;height:34px;background:var(--accent);border-radius:11px;color:white}
+.brand svg {width:22px;height:22px}
+.account {font-size:14px;color:var(--ink-2);min-height:44px;padding:4px 8px;border-radius:22px}
+.account span {max-width:29vw;text-overflow:ellipsis;overflow:hidden}
+.account:hover,.tabs small{background:var(--hover)}
+.account b {width:32px;height:32px;background:var(--accent-soft);color:var(--accent);border-radius:50%;font-size:15px}
+.content {padding-top:clamp(28px,6vh,68px)}
+.heading h1 {font-size:clamp(28px,4vw,36px);line-height:1.2;font-weight:710;letter-spacing:-1.3px;margin:0}
+.heading button {min-height:44px}
+.heading button:last-child {padding-inline:18px;border-radius:12px}
+.tabs {display:flex;gap:26px;margin:24px 0 28px;border-bottom:1px solid var(--line)}
+.tabs button {min-height:52px;color:var(--ink-2);font-size:14px;font-weight:560;gap:7px;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs small {font-size:12px;border-radius:7px;min-width:22px;height:21px;padding-inline:5px}
+.tabs button[aria-pressed=true],.tabs button:hover{color:var(--accent)}
+.tabs button[aria-pressed=true]{border-color:var(--accent)}
+.tabs button[aria-pressed=true] small{background:#e8e0f9}
+.grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.card,.open {text-align:left;overflow:hidden;display:flex;flex-direction:column;background:white;min-width:0}
+.card {border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 6px #30204e06;transition:box-shadow .16s,border-color .16s}
+.card:hover,.card:focus-within {box-shadow:0 6px 20px #45277212;border-color:#c5b5e9}
+.card>button:last-child {margin:0 16px 16px}
+.preview {width:100%;display:grid;place-items:center;aspect-ratio:1.65;overflow:hidden;background:radial-gradient(#ded9e9 0.8px,transparent 1px) 50% 50% / 13px 13px,#f2eff8;color:var(--ink-3)}
+.card:nth-child(3n+2) .preview {background-color:#edf3f1}
+.card:nth-child(3n) .preview {background-color:#f6f0eb}
+.plan {width:100%;height:100%;min-height:0;padding:5.5%;filter:drop-shadow(0 4px 3px #372b4129)}
+.caption {width:100%;padding:16px 18px;flex:1}
+.caption strong,.caption small {display:block;overflow-wrap:anywhere}
+.caption strong {font-weight:660;font-size:16px}
+.caption small,.note,.empty p,.create p {color:var(--ink-2);font-size:14px;line-height:1.55}
+.caption small {margin-top:4px;font-size:13px}
+.caption svg {color:var(--ink-3)}
+.card:hover .caption svg {color:var(--accent)}
+.note,.empty p,.notice,.alert{margin-bottom:20px}
+.empty h2 {font-size:20px;margin-bottom:6px}
+.empty>svg {margin-bottom:12px;color:var(--accent);width:32px;height:32px}
+.empty p button {text-decoration:underline;color:var(--accent)}
+.notice,.alert {padding:12px 16px;background:var(--warn-soft);color:var(--warn);border-radius:10px;font-size:14px}
+.alert {background:var(--danger-soft);color:var(--danger)}
+.create,.choices,.create label {display:grid;gap:10px}
+.create {gap:16px}
+.create label {font-size:14px;font-weight:620;gap:6px}
+.create input:not([type=checkbox]) {border-radius:10px;border:1px solid var(--line);padding:10px;min-width:0;font-size:16px;font-weight:460}
+.choices button {display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:6px 12px 6px 6px;text-align:left;font-weight:570;font-size:14px}
+.choices button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:#faf8ff}
+.choices .preview {width:80px;border-radius:7px;background-image:none;flex:none}
+.choices button>svg {margin-left:auto}
+.create .check {display:flex;align-items:center;cursor:pointer;font-weight:500;min-height:36px}
+.check input {accent-color:var(--accent);width:18px;height:18px}
+.create>button {min-height:44px}
+@media(max-width:900px){
+ .grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ .tabs {gap:15px}
+ .wrap{padding-inline:max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-right))}
+}
+@media(max-width:740px){
+ .tabs {display:grid;grid-template-columns:1fr 1fr;border:0;gap:5px;margin:18px 0 20px}
+ .tabs button {min-height:44px;border:0;border-radius:10px;font-size:13px;padding:0 8px;text-align:left;line-height:1.2}
+ .tabs button[aria-pressed=true] {background:var(--accent-soft)}
+ .tabs small {margin-left:auto}
+ .header .wrap {min-height:60px}
+ .account span {display:none}
+}
+@media(max-width:540px){
+ .grid{grid-template-columns:1fr}
+ .preview{aspect-ratio:1.95}
+ .heading>div{gap:4px}
+ .heading button:last-child{padding-inline:12px}
+ .wrap{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
+ .caption{padding:14px}
+}
+@media(max-width:375px){.tabs small {display:none}}

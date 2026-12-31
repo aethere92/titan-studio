@@ -270,7 +270,7 @@ const Structure = memo(function Structure({ house, finishes }: { house: House; f
   )
 })
 
-const Openings = memo(function Openings({ house }: { house: House }) {
+export const Openings = memo(function Openings({ house }: { house: House }) {
   return <g className={s.openings}>{house.walls.flatMap((w) => w.openings.map((o) => <OpeningMark key={o.id} w={w} o={o} />))}</g>
 })
 function OpeningMark({ w, o }: { w: Wall; o: Opening }) {

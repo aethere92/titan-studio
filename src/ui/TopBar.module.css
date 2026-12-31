@@ -1,5 +1,7 @@
 .bar { grid-area: top; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.variant { justify-self: start; max-width: 100%; font-weight: 680 !important; font-size: 16px !important; }
+.project { display: flex; align-items: center; min-width: 0; justify-self: start; max-width: 100%; }
+.project > button:first-child:not(.variant) { flex: none; }
+.variant { min-width: 0; justify-self: start; max-width: 100%; font-weight: 680 !important; font-size: 16px !important; }
 .variant span { overflow: hidden; text-overflow: ellipsis; }
 .views { display: flex; padding: 3px; gap: 2px; border-radius: 12px; background: #f0edf6; }
 .views button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 16px; border-radius: 9px; font-weight: 580; font-size: 14px; color: var(--ink-2); }

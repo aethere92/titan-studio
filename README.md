@@ -33,10 +33,14 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 Pentru Pages, adaugă aceleași valori în GitHub Actions → Variables la nivelul repository-ului. Nu include tokenuri personale, parole sau chei de administrare în variabilele Vite. Fără cele două valori, aplicația funcționează local. Parola paginii și parola individuală Supabase sunt independente.
 
-1. Din meniul configurației, deschide **Proiecte în cloud**. Autentifică-te, apoi alege **Copiază în cloud**. Se copiază configurația selectată, cu amenajările și punctele de revenire numite. Originalul rămâne local.
-2. Deschide numele proiectului → **Gestionează accesul** și adaugă adresa unui cont confirmat. Proiectul apare în lista colaboratorului. Proprietarul poate retrage accesul. Copiile deja descărcate rămân pe dispozitive.
-3. Editările se salvează după terminarea gestului. Realtime anunță versiunile noi. Fiecare dispozitiv își păstrează camera și instrumentele. Schimbarea amenajării active se vede la toți membrii. Primirea modificărilor altcuiva resetează Anulează/Refă ca să nu rescrie aceste modificări.
-4. Dacă se întrerupe conexiunea, browserul păstrează editările în așteptare în stocarea locală, în clar. Redeschiderea necesită internet pentru verificarea accesului. La conflict, salvează o copie locală și redeschide proiectul comun. Din **Istoric comun** poți recupera separat oricare dintre ultimele 100 de versiuni.
+1. Din meniul configurației, deschide **Proiecte în cloud** și autentifică-te. La deschiderea într-o filă nouă, utilizatorii conectați văd pagina **Proiecte**. La reîncărcare se reia proiectul deschis. În editor, butonul cu dosar revine la proiecte.
+2. **Proiect nou** pornește de la apartamentul gol, schiță sau exemplul mobilat. Un proiect nou se salvează implicit în cloud, privat. Poți alege explicit stocarea locală. În **Pe dispozitiv** găsești configurațiile existente din acest browser. **Copiază în cloud** transferă o copie a tuturor amenajărilor și punctelor de revenire numite.
+3. Deschide numele proiectului → **Gestionează accesul** și adaugă adresa unui cont confirmat. Colaboratorul îl găsește în **Partajate cu mine**. Proprietarul poate retrage accesul. Copiile deja descărcate rămân pe dispozitive.
+4. Editările se salvează după terminarea gestului. Realtime anunță versiunile noi. Fiecare dispozitiv își păstrează camera și instrumentele. Schimbarea amenajării active se vede la toți membrii. Primirea modificărilor altcuiva resetează Anulează/Refă ca să nu rescrie aceste modificări.
+5. Cât timp aplicația este încărcată și sesiunea este activă, poți continua fără rețea folosind copiile proiectelor deschise anterior. Browserul păstrează ultima versiune sincronizată în IndexedDB și editările în așteptare în localStorage, în clar, separat pe cont. Evită dispozitivele comune. Proiectul deschis se sincronizează la reconectare. Dacă ai ieșit din editor, redeschide proiectul marcat cu **Editări nesincronizate**. Proiectele create offline rămân locale până când alegi să le copiezi.
+6. La conflict, salvează o copie locală și redeschide proiectul comun. Din **Istoric comun** poți recupera separat oricare dintre ultimele 100 de versiuni.
+
+`npm run test:projects` verifică fluxurile din Edge și WebKit cu răspunsuri Supabase simulate, fără conturi reale. Necesită Edge și `npx playwright-core install webkit`.
 
 Rulează `supabase/tests/access.sql` într-o bază de test cu schema instalată. Testele folosesc conturi fictive într-o tranzacție anulată la final.
 

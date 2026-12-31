@@ -6,7 +6,7 @@ import {
   Lock,
   UserPlus,
   History,
-  ChevronRight,
+  FolderOpen,
   LogOut,
   UsersRound,
   UserMinus,
@@ -14,10 +14,10 @@ import {
   Download,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, client, configured, message, type Project, type Member, type Event } from '../cloud/api'
-import { connect, disconnect, keepMine, retrySync, useSync } from '../cloud/sync'
-import { deserialize, serialize } from '../cloud/document'
-import { end, toast, useApartment, useStore } from '../state/store'
+import { api, client, configured, message, type Member, type Event } from '../cloud/api'
+import { disconnect, keepMine, retrySync, useSync, useWorkspace, showDashboard } from '../cloud/sync'
+import { deserialize } from '../cloud/document'
+import { toast, useApartment, useStore } from '../state/store'
 import { Btn, Dialog, IconBtn } from './kit'
 import s from './Cloud.module.css'
 import top from './TopBar.module.css'
@@ -41,15 +41,13 @@ export function CloudDialog({ close }: { close: () => void }) {
   const v = useApartment(),
     shared = useStore(s => s.cloud)
   const { phase, live, note, revision } = useSync()
-  const [user, setUser] = useState<{ email: string; id: string }>()
-  const [list, setList] = useState<Project[]>([])
-  const [busy, setBusy] = useState(configured),
+  const user = useWorkspace(s => s.user)
+  const [owner, setOwner] = useState(false)
+  const [busy, setBusy] = useState(shared),
     [error, setError] = useState('')
   const [page, go] = useState<'home' | 'password' | 'history' | 'members'>('home')
   const [members, setMembers] = useState<Member[]>([])
   const [history, setHistory] = useState<Event[]>([])
-  const [name, setName] = useState(v.name)
-  const owner = list.find(p => p.id === v.id)?.owner_id === user?.id
   async function run(action: () => Promise<void>) {
     setBusy(true)
     setError('')
@@ -61,22 +59,22 @@ export function CloudDialog({ close }: { close: () => void }) {
       setBusy(false)
     }
   }
-  async function load() {
-    const { data } = await client!.auth.getSession()
-    const u = data.session?.user
-    setUser(u ? { email: u.email ?? '', id: u.id } : undefined)
-    setList(u ? await api.list() : [])
-  }
   useEffect(() => {
-    if (configured) void run(load)
-  }, [])
+    if (user && shared) void run(async () => setOwner((await api.list()).find(p => p.id === v.id)?.owner_id === user.id))
+    else setBusy(false)
+  }, [user, shared, v.id])
   const stable = phase === 'saved'
   const ready = !!user && !busy
   const back = () => {
     go('home')
     setError('')
   }
-  const title = { home: 'Proiecte în cloud', history: 'Istoric comun', password: 'Schimbă parola', members: 'Cine poate edita' }[page]
+  const title = {
+    home: shared ? 'Proiect în cloud' : user ? 'Contul meu' : 'Proiecte în cloud',
+    history: 'Istoric comun',
+    password: 'Schimbă parola',
+    members: 'Cine poate edita',
+  }[page]
   return (
     <Dialog open title={title} onClose={close}>
       <div className={s.body}>
@@ -93,11 +91,14 @@ export function CloudDialog({ close }: { close: () => void }) {
                   password: String(f.get('pass')),
                 })
                 if (error) throw error
-                await load()
+                close()
               })
             }}
           >
-            <p>Intră cu propriul cont Titan Studio. Alegi tu ce configurații copiezi în cloud.</p>
+            <p>
+              Intră cu propriul cont Titan Studio. Proiectele noi se salvează automat în cloud. Configurațiile existente rămân pe
+              dispozitiv.
+            </p>
             <label>
               E-mail
               <input type="email" autoComplete="username" required name="email" />
@@ -116,7 +117,7 @@ export function CloudDialog({ close }: { close: () => void }) {
             {page !== 'home' && (
               <Btn onClick={back}>
                 <ArrowLeft />
-                Înapoi la proiecte
+                Înapoi
               </Btn>
             )}
             {page === 'password' ? (
@@ -287,70 +288,12 @@ export function CloudDialog({ close }: { close: () => void }) {
                       <Download />
                       Deschide o copie locală
                     </Btn>
-                    <Btn
-                      disabled={busy || phase === 'saving'}
-                      onClick={() => {
-                        disconnect()
-                        close()
-                      }}
-                    >
-                      <ArrowLeft />
-                      Înapoi la proiectele locale
+                    <Btn disabled={phase === 'saving'} onClick={showDashboard}>
+                      <FolderOpen />
+                      Toate proiectele
                     </Btn>
                   </>
-                ) : (
-                  <>
-                    <h3>Proiectele tale</h3>
-                    {!list.length && !busy && <p>Niciun proiect încă. Creează o copie în cloud sau cere acces proprietarului.</p>}
-                    {list.map(p => (
-                      <button
-                        className={s.row}
-                        disabled={!ready}
-                        key={p.id}
-                        onClick={() =>
-                          void run(async () => {
-                            await connect(p.id, user.id)
-                            close()
-                          })
-                        }
-                      >
-                        <Cloud />
-                        <span>
-                          {p.name}
-                          <small>
-                            {p.owner_id === user.id ? 'Proprietar' : 'Editor'} · {time(p.updated_at)}
-                          </small>
-                        </span>
-                        <ChevronRight />
-                      </button>
-                    ))}
-                    <form
-                      className={s.create}
-                      onSubmit={e => {
-                        e.preventDefault()
-                        void run(async () => {
-                          end()
-                          const data = serialize({ ...v, name: name.trim() })
-                          deserialize('copy', data)
-                          const created = await api.save(null, 0, data)
-                          setList(old => [created, ...old])
-                          await connect(created.id, user.id)
-                          close()
-                        })
-                      }}
-                    >
-                      <label>
-                        Copie privată în cloud
-                        <input name="name" required maxLength={60} value={name} onChange={e => setName(e.target.value)} />
-                      </label>
-                      <p>Include amenajările și punctele de revenire din „{v.name}”. Originalul rămâne pe dispozitiv.</p>
-                      <Btn tone="primary" type="submit" disabled={!ready || !name.trim()}>
-                        <Cloud />
-                        Copiază în cloud
-                      </Btn>
-                    </form>
-                  </>
-                )}
+                ) : null}
                 <div className={s.row}>
                   <span>
                     {user.email}
@@ -366,8 +309,6 @@ export function CloudDialog({ close }: { close: () => void }) {
                         const { error } = await client!.auth.signOut({ scope: 'local' })
                         if (error) throw error
                         disconnect()
-                        setList([])
-                        setUser(undefined)
                         close()
                       })
                     }
