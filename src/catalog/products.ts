@@ -126,6 +126,7 @@ const rows: Row[] = [
   ['still-tray', 'Tavă cu căni și ramuri', 'still', 'Decor', 'Decor', 38, 30, 34, 'oak', { z: 400 }],
   ['still-books', 'Cărți, bol și plantă', 'still', 'Decor', 'Decor', 42, 22, 24, 'oak', { z: 400 }],
   ['still-bath', 'Prosoape împăturite', 'still', 'Baie', 'Decor', 34, 24, 19, 'sand', { z: 0 }],
+  ['speaker-solo', 'Boxă de studio fără suport', 'speaker', 'Electronice', 'Boxă', 25.4, 33, 40, 'black'],
   ['speaker', 'Boxă de studio pe măsuță', 'speaker', 'Electronice', 'Boxă', 40, 40, 95, 'black'],
   ['telescope', 'Telescop Dobson', 'telescope', 'Decor', 'Telescop', 48, 60, 120, 'blue'],
   ['picture', 'Tablou', 'picture', 'Decor', 'Tablou', 70, 3, 50, 'blue', { z: 1400 }],

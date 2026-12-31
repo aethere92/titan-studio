@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import type { Design, Finish, Item, Overrides, RoomId, Side, Surface } from '../model/types'
 import type { Product } from '../catalog/products'
 import { snapAngle } from '../model/geometry'
-import { getHouse } from '../model/house'
+import { carry, align, extent, fitTop, portable, support, topZ, type Alignment } from '../model/editor'
+import { getHouse, roomAt } from '../model/house'
 import { newItem, snap, type Placed } from '../model/placement'
 import { emptyDesign, uid } from './design'
 import { exampleDesign, sketchDesign } from './seed'
@@ -12,10 +13,16 @@ import { apartment, capture, replaceRoom, readApartment, sync, type Variant } fr
 export type { Variant } from './layouts'
 
 export type View = 'plan' | 'split' | '3d' | 'walk'
-export type Panel = 'setups' | 'catalog' | 'finishes' | 'dims' | null
+export type Panel = 'setups' | 'catalog' | 'finishes' | 'dims' | 'checks' | null
 
 
 interface State {
+  list: boolean
+  copied: number
+  marquee: boolean
+  axes: boolean
+  heat: boolean
+  volumes: boolean
   variants: Variant[]
   activeId: string
   /** A design opened from a link, shown read-only until it is saved. */
@@ -75,6 +82,7 @@ function restore(): Pick<State, 'variants' | 'activeId'> {
 }
 
 export const useStore = create<State>(() => ({
+  list: false, copied: 0, marquee: false, axes: false, heat: false, volumes: true,
   ...restore(), incoming: null, preview: null, saving: 'saved', past: [], future: [], selection: [], multi: false, replacing: false, details: null, room: null,
   view: 'walk', tourFull: false, minutes: 600, fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
 }))
@@ -183,13 +191,13 @@ export function redo() {
 }
 
 function validSelection(d: Design) {
-  const selection = get().selection.filter(id => d.items.some(i => i.id === id))
+  const selection = expand(get().selection, d.items)
   return { selection, multi: get().multi && !!selection.length, replacing: false }
 }
 
 export function select(id: string | null) {
   if (get().preview) return
-  set({ selection: id ? [id] : [], multi: false, replacing: false, details: null })
+  set({ selection: id ? expand([id]) : [], multi: false, replacing: false, details: null })
 }
 export const additive = (e: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>) => e.shiftKey || e.ctrlKey || e.metaKey
 export function pickItem(id: string, extend = false) {
@@ -200,8 +208,94 @@ export function pickItem(id: string, extend = false) {
     return
   }
   end()
-  const next = selection.includes(id) ? selection.filter(k => k !== id) : [...selection, id]
+  const members = expand([id])
+  const next = selection.includes(id) ? selection.filter(k => !members.includes(k)) : expand([...selection, id])
   set({ selection: next, multi: multi && !!next.length, replacing: false })
+}
+
+function expand(ids: string[], items = design().items, includeHidden = false) {
+  const keys = new Set(items.filter(i => ids.includes(i.id) && i.group).map(i => i.group))
+  return items.filter(i => (includeHidden || !i.hidden) && (ids.includes(i.id) || keys.has(i.group))).map(i => i.id)
+}
+export function selectMany(ids: string[]) {
+  if (get().preview || get().incoming) return
+  set({ selection: expand(ids), multi: false, replacing: false, details: null })
+}
+export function groupSelection(join: boolean) {
+  end()
+  const ids = get().selection, group = join ? uid() : undefined
+  if (join && ids.length < 2) return
+  const old = new Set(design().items.filter(i => ids.includes(i.id) && i.group).map(i => i.group))
+  change(d => ({ ...d, items: d.items.map(i => ids.includes(i.id) ? { ...i, group } : old.has(i.group) ? { ...i, group: undefined } : i) }))
+  set({ multi: false })
+}
+export function toggleHidden(item: Item) {
+  end()
+  patchItem(item.id, { hidden: !item.hidden })
+  set(validSelection(design()))
+}
+function transform(changes: Map<string, Item>) {
+  const original = design().items
+  const items = carry(original, changes, gesture?.items)
+  if (items.some((i, k) => i.locked && i !== original[k])) return toast('Deblochează piesele înainte de a le muta.')
+  change(d => ({ ...d, items }))
+}
+export function unitsFor(items: Item[]) {
+  const sets = new Map<string, Item[]>()
+  for (const i of items) {
+    const key = i.group ?? ':' + i.id
+    if (!sets.has(key)) sets.set(key, [])
+    sets.get(key)!.push(i)
+  }
+  return [...sets.values()]
+}
+export function arrange(axis: 'x' | 'y', how: Alignment) {
+  end()
+  const ids = expand(get().selection, design().items, true)
+  const items = design().items.filter(i => ids.includes(i.id))
+  const units = unitsFor(items)
+  if (!items.length) return
+  if (units.length === 1) {
+    const b = extent(items), size = axis === 'x' ? 'w' : 'd'
+    const room = roomAt(getHouse(design().house), items[0].x, items[0].y)
+    if (!room) return toast('Așază întâi piesa în cameră.')
+    const delta = room[axis] + (room[size] - b[size]) / 2 - b[axis]
+    return translate(get().selection, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0)
+  }
+  const changes = align(units, axis, how)
+  if (changes) transform(changes)
+  else toast('Lasă loc între cele două piese de la capete.')
+}
+let clipboard: Item[] = []
+export function copySelection() {
+  const all = design().items
+  const ids = new Set(expand(get().selection, all, true))
+  if (!ids.size) return
+  clipboard = all.filter(i => {
+    if (ids.has(i.id)) return true
+    const base = portable(i) && support(i, all)
+    return base && ids.has(base.id)
+  })
+  set({ copied: clipboard.length })
+  toast(clipboard.length === 1 ? 'Obiect copiat' : clipboard.length + ' obiecte copiate')
+}
+export function pasteSelection() {
+  if (!clipboard.length || !editable()) return
+  end()
+  const {room} = get(), h = getHouse(design().house), target = h.rooms.find(r => r.id === room)
+  const b = extent(clipboard), cx = b.x + b.w / 2, cy = b.y + b.d / 2
+  const transfer = target && roomAt(h, cx, cy)?.id !== room
+  const exists = (dx: number) => design().items.some(i => i.product === clipboard[0].product && i.x === clipboard[0].x + dx && i.y === clipboard[0].y + dx)
+  let delta = 0
+  while (exists(delta)) delta += 150
+  const dx = transfer ? target.x + target.w / 2 - cx : delta, dy = transfer ? target.y + target.d / 2 - cy : delta
+  set({ toast: null })
+  const copies = unitsFor(clipboard).flatMap(unit => {
+    const group = unit.length > 1 ? uid() : undefined
+    return unit.map(i => ({ ...i, id: uid(), group, locked: false, x: i.x + dx, y: i.y + dy }))
+  })
+  change(d => ({ ...d, items: [...d.items, ...copies] }))
+  selectMany(copies.map(i => i.id))
 }
 
 export function replaceItem(product: Product) {
@@ -211,7 +305,7 @@ export function replaceItem(product: Product) {
   if (!item || item.locked || selection.length !== 1 || !editable()) return
   const { id, x, y, z, rot } = item
   const next = { ...newItem(product), id, x, y, z, rot }
-  change(d => ({ ...d, items: d.items.map(i => i.id === id ? next : i) }))
+  transform(new Map([[id, next]]))
   set({ replacing: false })
 }
 
@@ -223,25 +317,39 @@ export function patchItem(id: string, patch: Partial<Item>) {
   if (design().items.find(i => i.id === id)?.locked && Object.keys(patch).some(k => ['x', 'y', 'z', 'rot', 'w', 'd', 'h'].includes(k))) {
     toast('Deblochează poziția din Detalii.'); return
   }
-  change((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }))
+  const current = design().items.find(i => i.id === id)
+  if (!current) return
+  const next = { ...current, ...patch }
+  if (['x','y','z','rot','h'].some(k => k in patch)) return transform(new Map([[id, next]]))
+  change(d => ({ ...d, items: d.items.map(i => i.id === id ? next : i) }))
 }
 /** Translate the whole selection in one edit. Snapping is calculated only
  *  for the grabbed item, never against a member of its own group. */
-export function translate(ids: string[], dx: number, dy: number) {
-  if (!ids.length || (!dx && !dy)) return
-  const group = new Set(ids)
+export function translate(ids: string[], dx: number, dy: number, dz = 0) {
+  if (!ids.length || (!dx && !dy && !dz)) return
+  const group = new Set(expand(ids, design().items, true))
   if (design().items.some(i => group.has(i.id) && i.locked)) return toast('Scoate piesele blocate din selecție sau deblochează-le.')
-  change(d => ({ ...d, items: d.items.map(i => group.has(i.id) ? { ...i, x: i.x + dx, y: i.y + dy } : i) }))
+  const moving = design().items.filter(i => group.has(i.id))
+  const lift = Math.max(-Math.min(...moving.map(i => i.z)), Math.min(dz, 5000 - Math.max(...moving.map(i => i.z))))
+  transform(new Map(moving.map(i => [i.id, { ...i, x: i.x + dx, y: i.y + dy, z: i.z + lift }])))
 }
 
 export function moveItem(id: string, x: number, y: number, reach: number) {
   const d = design(), item = d.items.find(i => i.id === id)
   if (!item) return
   const { selection } = get()
-  const group = selection.includes(id) ? selection : [id]
-  const others = group.length > 1 ? d.items.filter(i => !group.includes(i.id)) : d.items
-  const p = snap({ ...item, x, y }, getHouse(d.house), others, id, reach)
-  translate(group, p.x - item.x, p.y - item.y)
+  const group = expand(selection.includes(id) ? selection : [id], d.items, true)
+  const others = d.items.filter(i => !group.includes(i.id) && !i.hidden)
+  const candidate = { ...item, x, y }
+  if (reach && group.length === 1 && portable(item)) {
+    for (const base of others) {
+      const pos = fitTop(candidate,base)
+      if (pos) return translate(group, pos.x-item.x, pos.y-item.y, topZ(item,base)-item.z)
+    }
+    if (support(item, others)) candidate.z = 0
+  }
+  const p = snap(candidate, getHouse(d.house), others, id, reach)
+  translate(group, p.x - item.x, p.y - item.y, candidate.z - item.z)
 }
 export const rotateItem = (id: string, by: number) => {
   const i = design().items.find((x) => x.id === id); if (i) patchItem(id, { rot: (((i.rot + by) % 360) + 360) % 360 })

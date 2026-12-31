@@ -78,7 +78,9 @@ export const still: Draw = (k, p, w, d, h) => {
   else { const z = stack(k, 6, 0, 0, 3, d - 8, 200); bowl(k, 128, c, z, 58, '#b9674a'); smallPlant(k, w * 0.78, c, 0, h) }
 }
 export const speaker: Draw = (k, _p, w, d, h) => {
-  const t = h - 412, steel = '#26282a'; for (const x of [0, w - 30]) for (const y of [0, d - 30]) k.box(x, y, 0, 30, 30, t - 24, steel, { m: 'metal', r: 2 }); k.box(-6, -6, t - 26, w + 12, d + 12, 26, '#8a6243', { m: 'walnut', r: 3 }); k.box(6, 6, t * 0.36, w - 12, d - 12, 5, steel, { m: 'metal', r: 0 }); for (let x = 20; x < w - 16; x += 22) k.box(x, 6, t * 0.36 + 4, 4, d - 12, 3, '#3b3e41', { m: 'metal', r: 0 })
+  const solo = _p.id === 'speaker-solo', t = solo ? -8 : h - 412, steel = '#26282a'
+  if (!solo) { for (const x of [0, w - 30]) for (const y of [0, d - 30]) k.box(x, y, 0, 30, 30, t - 24, steel, { m: 'metal', r: 2 }); k.box(-6, -6, t - 26, w + 12, d + 12, 26, '#8a6243', { m: 'walnut', r: 3 }); k.box(6, 6, t * 0.36, w - 12, d - 12, 5, steel, { m: 'metal', r: 0 }); for (let x = 20; x < w - 16; x += 22) k.box(x, 6, t * 0.36 + 4, 4, d - 12, 3, '#3b3e41', { m: 'metal', r: 0 })
+  }
   const sw = 254, sx = (w - sw) / 2, sh = 400, f = d - 18; k.box(sx, d - 18 - 310, t + 8, sw, 310, sh, '#232427', { m: 'plastic', r: 9 }); k.dial(w / 2, f - 2, t + 140, 112, 10, '#111214', 'plastic'); k.tube(ring(0, 0, 0, 1, 1, 28).map(([a, b]): V3 => [w / 2 + a * 102, f + 5, t + 140 + b * 102]), 7, '#1b1c1f', 'plastic', true); k.dial(w / 2, f + 3, t + 140, 84, 4, '#2d2f33', 'plastic'); k.ball(w / 2, f - 14, t + 104, 72, 36, 72, '#1c1d20', 'plastic')
   k.box(w / 2 - 58, f - 1, t + 296, 116, 5, 74, '#141517', { m: 'plastic', r: 2 }); for (let i = 0; i < 9; i++) k.box(w / 2 - 22 + i * 5, f + 4, t + 306, 2.6, 1.6, 54, '#c79a45', { m: 'metal', r: 0 }); k.dial(sx + 24, f + 1, t + 30, 4, 3, '#7ff0c0', 'gloss')
 }

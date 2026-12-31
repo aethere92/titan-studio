@@ -1,3 +1,4 @@
+import { ChecksPlan } from './ChecksPlan'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { parts, shade, type Part } from '../catalog/parts'
 import { isFlat, productById } from '../catalog/products'
@@ -10,7 +11,7 @@ import type { Finishes, House, Item, Opening, Point, Rect, Side, Wall } from '..
 import { cm, m2 } from '../model/units'
 import { cameras } from '../state/session'
 import { registerDrop } from '../state/drop'
-import { additive, begin, end, moveItem, pickItem, select, turnItem, useDesign, useHouse, useSelected, useStore } from '../state/store'
+import { additive, begin, end, moveItem, pickItem, select, selectMany, turnItem, useDesign, useHouse, useSelected, useStore } from '../state/store'
 import { useWalker } from '../state/walker'
 import { wheelKind } from '../state/wheel'
 import s from './PlanView.module.css'
@@ -83,7 +84,12 @@ export function PlanView() {
 
   /* One pointer drags an object or pans; two pointers pinch. */
   const pointers = useRef(new Map<number, Point>())
-  const act = useRef<{ mode: 'pan' | 'item' | 'rotate'; id?: string; dx: number; dy: number; start: Point; went: boolean } | null>(null)
+  const act = useRef<{ mode: 'box' | 'pan' | 'item' | 'rotate'; id?: string; dx: number; dy: number; start: Point; went: boolean } | null>(null)
+  const [box, setBox] = useState<Rect>()
+  const selectionBox = (start: Point, e: React.PointerEvent): Rect => {
+    const p = toPlan(start.x, start.y), q = toPlan(e.clientX, e.clientY)
+    return { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(p.x - q.x), d: Math.abs(p.y - q.y) }
+  }
   const [measure, setMeasure] = useState<{ a?: Point; b?: Point; done?: boolean }>({})
   useEffect(() => setMeasure({}), [measuring])
 
@@ -91,10 +97,12 @@ export function PlanView() {
     if (e.button === 2) return
     svg.current!.setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    if (pointers.current.size > 1) { if (act.current?.mode !== 'pan') end(true); act.current = { mode: 'pan', dx: 0, dy: 0, start: { x: 0, y: 0 }, went: true }; return }
+    if (pointers.current.size > 1) { setBox(undefined); if (act.current?.mode !== 'pan') end(true); act.current = { mode: 'pan', dx: 0, dy: 0, start: { x: 0, y: 0 }, went: true }; return }
     const start = { x: e.clientX, y: e.clientY }, target = e.target as Element
     const id = measuring || replacing ? undefined : target.closest('[data-item]')?.getAttribute('data-item') ?? undefined
-    if (target.closest('[data-rotate]') && selected) act.current = { mode: 'rotate', id: selected.id, dx: 0, dy: 0, start, went: false }
+    if (!measuring && !replacing && (useStore.getState().marquee || (!id && e.shiftKey))) {
+      act.current = { mode:'box', start, dx:0, dy:0, went:false }
+    } else if (target.closest('[data-rotate]') && selected) act.current = { mode: 'rotate', id: selected.id, dx: 0, dy: 0, start, went: false }
     else if (id && (selection.includes(id) || (e.pointerType === 'mouse' && !multi && !additive(e)))) {
       const it = design.items.find((i) => i.id === id)!, p = toPlan(e.clientX, e.clientY)
       if (!selection.includes(id)) select(id)
@@ -115,6 +123,10 @@ export function PlanView() {
       return
     }
     if (!a.went && Math.hypot(now.x - a.start.x, now.y - a.start.y) < (e.pointerType === 'mouse' ? 3 : 7)) return
+    if (a.mode === 'box') {
+      setBox(selectionBox(a.start, e))
+      return
+    }
     if (!a.went) { a.went = true; if (a.mode !== 'pan') begin() }
     pointers.current.set(e.pointerId, now)
     const k = live.current.cam.k
@@ -129,6 +141,17 @@ export function PlanView() {
     pointers.current.delete(e.pointerId)
     const a = act.current; if (pointers.current.size) return
     act.current = null; end(e.type === 'pointercancel')
+    if (a?.mode === 'box') {
+      if (e.type !== 'pointercancel') {
+        const box = selectionBox(a.start, e)
+        const ids = sorted.filter(i => {
+          const b = itemBounds(i)
+          return b.x>=box.x && b.y>=box.y && b.x+b.w<=box.x+box.w && b.y+b.d<=box.y+box.d
+        }).map(i => i.id)
+        selectMany(e.shiftKey ? [...selection,...ids] : ids)
+      }
+      setBox(undefined); useStore.setState({marquee:false}); return
+    }
     if (!a || a.went || e.type === 'pointercancel') return
     if (measuring) {
       const p = corner(toPlan(e.clientX, e.clientY), house, live.current.cam.k * 12, measure.done ? undefined : measure.a)
@@ -149,7 +172,7 @@ export function PlanView() {
     useStore.setState({ paintRoom: r.id, surface: near[1] < Math.min(reach, Math.min(r.w, r.d) * 0.3) ? near[0] : 'floor' })
   }
   const k = cam.k, vb = `${cam.x - (size.w / 2) * k} ${cam.y - (size.h / 2) * k} ${size.w * k || 1} ${size.h * k || 1}`
-  const sorted = useMemo(() => [...design.items].sort((a, b) => a.z + a.h - b.z - b.h), [design.items])
+  const sorted = useMemo(() => design.items.filter(i => !i.hidden).sort((a, b) => a.z + a.h - b.z - b.h), [design.items])
   const showWalker = view === 'walk' || (view === 'split' && splitWalk)
 
   return (
@@ -158,6 +181,7 @@ export function PlanView() {
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <Structure house={house} finishes={design.finishes} />
         {sorted.map((i) => <PlanItem key={i.id} item={i} />)}
+        <ChecksPlan />
         <Openings house={house} />
         <Marked house={house} k={k} />
         <Labels house={house} k={k} hide={!!selected || measuring || dims} />
@@ -171,6 +195,7 @@ export function PlanView() {
             </g>)
           : <Selection item={selected} house={house} items={design.items} k={k} />)}
         {measuring && measure.a && <Measure a={measure.a} b={measure.b} k={k} />}
+        {box && <rect x={box.x} y={box.y} width={box.w} height={box.d} stroke="var(--accent)" strokeWidth={2*k} fill="var(--accent)" fillOpacity=".15" pointerEvents="none" />}
         {showWalker && <WalkerMark k={k} />}
       </svg>
       {measuring && <p className={s.hint} role="status">{!measure.a ? 'Alege primul punct' : measure.done ? 'Apasă pentru o măsurătoare nouă' : 'Alege al doilea punct'}</p>}

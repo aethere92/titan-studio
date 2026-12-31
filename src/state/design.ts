@@ -29,6 +29,8 @@ export function sanitize(raw: unknown, limit = 300): Design {
     items.push({
       id: uid(), product: p.id, x, y, z: num(r.z, 0, 5000) ?? 0, rot: (((num(r.rot, -3600, 3600) ?? 0) % 360) + 360) % 360,
       w: num(r.w, 10, 8000) ?? p.w, d: num(r.d, 10, 8000) ?? p.d, h: num(r.h, 1, 5000) ?? p.h,
+      ...(typeof r.group === 'string' && /^[a-z0-9_-]{1,60}$/i.test(r.group) && { group: r.group }),
+      ...(r.hidden === true && { hidden: true }),
       ...(r.owned === true && { owned: true }), ...(r.locked === true && { locked: true }),
       ...(typeof r.color === 'string' && hex.test(r.color) ? { color: r.color } : {}),
     })

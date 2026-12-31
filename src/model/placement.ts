@@ -1,3 +1,4 @@
+import { portable, surfaceSlots, worktop } from './editor'
 import { footprint, isFlat, isFree, productById, type Product } from '../catalog/products'
 import { aabb, itemBounds, overlaps, placeRect, rectPoly, type Poly } from './geometry'
 import { openingRect, roomAt } from './house'
@@ -36,6 +37,7 @@ export function doorSwings(house: House): { id: string; poly: Poly }[] {
 
 export interface Issue { kind: 'wall' | 'item' | 'door' | 'height'; text: string; other?: string }
 export function issues(item: Placed, house: House, items: Item[], selfId?: string): Issue[] {
+  if (item.hidden) return []
   const out: Issue[] = []
   if (item.z + item.h > house.ceiling) out.push({ kind: 'height', text: 'Depășește înălțimea tavanului' })
   const polys = itemPolys(item)
@@ -44,7 +46,7 @@ export function issues(item: Placed, house: House, items: Item[], selfId?: strin
     out.push({ kind: 'wall', text: 'Intră în perete' })
   if (flat(item)) return out
   for (const o of items) {
-    if (o.id === selfId || flat(o) || tucks(item, o) || o.z >= item.z + item.h - 1 || item.z >= o.z + o.h - 1) continue
+    if (o.hidden || o.id === selfId || flat(o) || tucks(item, o) || o.z >= item.z + item.h - 1 || item.z >= o.z + o.h - 1) continue
     if (itemPolys(o).some(hits)) out.push({ kind: 'item', other: o.id, text: `Se suprapune cu ${productById(o.product)?.name ?? 'alt obiect'}` })
   }
   if (item.z < house.p.doorH && doorSwings(house).some((s) => hits(s.poly))) out.push({ kind: 'door', text: 'Blochează deschiderea unei uși' })
@@ -55,7 +57,7 @@ interface Obstacle extends Rect { wall: boolean }
 function obstacles(house: House, items: Item[], item: Placed, selfId?: string): Obstacle[] {
   return [
     ...[...house.walls, ...house.solids].map((r) => ({ x: r.x, y: r.y, w: r.w, d: r.d, wall: true })),
-    ...items.filter((o) => o.id !== selfId && !flat(o) && !flat(item) && o.z < item.z + item.h && item.z < o.z + o.h)
+    ...items.filter((o) => !o.hidden && o.id !== selfId && !flat(o) && !flat(item) && o.z < item.z + item.h && item.z < o.z + o.h)
       .map((o) => ({ ...itemBounds(o), wall: false })),
   ]
 }
@@ -149,12 +151,23 @@ function* spots(p: Product, r: Room): Generator<Placed> {
 }
 /** First free position in a room, keeping doors usable and windows uncovered when possible. */
 export function autoPlace(p: Product, room: Room, house: House, items: Item[]): Placed | null {
+  const candidate = newItem(p)
+  if (portable(candidate)) {
+    const preferred = ['monitor', 'screen', 'mount', 'printer3d'].includes(p.kind) ? ['desk', 'liftdesk']
+      : p.cat === 'Bucătărie' ? ['kitchen'] : ['cabinet', 'table']
+    const rank = (i: Item) => Number(preferred.includes(productById(i.product)!.kind))
+    const tops = items.filter(i => worktop(i) && roomAt(house, i.x, i.y)?.id === room.id)
+    for (const base of tops.sort((a,b) => rank(b) - rank(a))) {
+      for (const pos of surfaceSlots(candidate, base)) if (!issues(pos, house, items).length) return pos
+    }
+  }
   const windows = house.walls.flatMap((w) => w.openings.filter((o) => o.kind !== 'door').map((o) => {
     const r = openingRect(w, o)
     return { sill: o.sill, poly: rectPoly({ x: r.x, y: r.y - 300, w: r.w, d: r.d + 600 }) }
   }))
   let fallback: Placed | null = null
   for (const s of spots(p, room)) {
+    if (portable(candidate)) s.z = 0
     if (issues(s, house, items).length) continue
     if (!isFree(p) && windows.some((w) => s.z + s.h > w.sill && itemPolys(s).some((q) => overlaps(q, w.poly)))) { fallback ??= s; continue }
     return s

@@ -1,3 +1,4 @@
+import { MoveAxes } from './MoveAxes'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
@@ -50,9 +51,10 @@ export function Outline({ item, bad }: { item: Item; bad: boolean }) {
 }
 
 export function Selection3D({ item, ground }: { item: Item; ground: (x: number, y: number, h?: number) => Point | null }) {
+  const axes = useStore(v => v.axes)
   const house = useHouse(), items = useDesign().items
   const bad = issues(item, house, items, item.id).length > 0
-  const list = useMemo(() => gaps(item, house, items, item.id).filter((g) => g.dist > 0), [item, house, items])
+  const list = useMemo(() => axes ? [] : gaps(item, house, items, item.id).filter((g) => g.dist > 0), [axes, item, house, items])
   const y = item.z / 1000 + 0.03, radius = Math.max(0.35, Math.hypot(item.w, item.d) / 2000 + 0.12)
   const geo = useMemo(() => new T.BufferGeometry().setFromPoints(list.flatMap((g) => [new T.Vector3(g.from.x / 1000, y, g.from.y / 1000), new T.Vector3(g.to.x / 1000, y, g.to.y / 1000)])), [list, y])
   useEffect(() => () => geo.dispose(), [geo])
@@ -88,6 +90,7 @@ export function Selection3D({ item, ground }: { item: Item; ground: (x: number, 
   })
   return (
     <>
+      {axes && !item.locked && <MoveAxes item={item} />}
       <Outline item={item} bad={bad} />
       <lineSegments geometry={geo} material={lineOk} renderOrder={5} />
       <primitive object={ring} position={[item.x / 1000, y, item.y / 1000]} scale={radius} />

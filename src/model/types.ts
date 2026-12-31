@@ -58,6 +58,8 @@ export interface Item {
   color?: string
   owned?: boolean
   locked?: boolean
+  group?: string
+  hidden?: boolean
 }
 /** `sides` overrides the room colour on individual walls. */
 export interface Finish { floor: string; walls: string; sides?: Partial<Record<Side, string>> }

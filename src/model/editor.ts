@@ -1,0 +1,97 @@
+import { productById, type Kind } from '../catalog/products'
+import { aabb, itemBounds, rectPoly, rotate } from './geometry'
+import type { Placed } from './placement'
+import type { Item, Point } from './types'
+
+const tops = new Set<Kind>(['table', 'desk', 'liftdesk', 'cabinet', 'kitchen', 'block', 'round'])
+const devices = new Set<Kind>([
+  'monitor',
+  'mount',
+  'screen',
+  'vinyl',
+  'cdplayer',
+  'ps5',
+  'grinder',
+  'anna',
+  'espresso',
+  'microwave',
+  'dualFryer',
+  'printer3d',
+  'vase',
+])
+const kind = (i: Placed) => productById(i.product)!.kind
+export const worktop = (i: Item) => !i.hidden && tops.has(kind(i)) && i.z + i.h <= 1600
+export const portable = (i: Placed) => i.product === 'speaker-solo' || devices.has(kind(i)) || (kind(i) === 'plant' && i.h < 600)
+const offset = (i: Placed) => (kind(i) === 'screen' ? 140 : 0)
+export const topZ = (i: Placed, base: Item) => base.z + base.h + offset(i)
+const local = (i: Point, base: Item) => rotate({ x: i.x - base.x, y: i.y - base.y }, -base.rot)
+
+/** Desks with monitor arms may have overhanging screens. For appliances
+ *  check all four corners against the actual rotated worktop. */
+export function onTop(i: Placed, base: Item, strict = true) {
+  if (!worktop(base) || !portable(i)) return false
+  const p = local(i, base)
+  if (Math.abs(p.x) > base.w / 2 || Math.abs(p.y) > base.d / 2) return false
+  if (!strict || kind(i) === 'screen') return true
+  const b = itemBounds({ ...p, w: i.w, d: i.d, rot: i.rot - base.rot })
+  const x = Math.abs(p.x) + b.w / 2,
+    y = Math.abs(p.y) + b.d / 2
+  return kind(base) === 'round' ? Math.hypot(x, y) <= base.w / 2 : x <= base.w / 2 + 1 && y <= base.d / 2 + 1
+}
+export function fitTop(i: Placed, base: Item) {
+  if (!onTop(i, base, false)) return
+  const p = local(i, base)
+  const b = itemBounds({ ...i, rot: i.rot - base.rot })
+  const limit = (v: number, margin: number) => Math.sign(v) * Math.min(Math.abs(v), Math.max(0, margin))
+  const shift = rotate({ x: limit(p.x, (base.w - b.w) / 2), y: limit(p.y, (base.d - b.d) / 2) }, base.rot)
+  const pos = { ...i, x: base.x + shift.x, y: base.y + shift.y }
+  if (onTop(pos, base)) return pos
+}
+export function support(i: Placed, items: Item[]) {
+  return items.find(b => Math.abs(i.z - topZ(i, b)) < 1 && onTop(i, b, false))
+}
+export function* surfaceSlots(i: Placed, base: Item) {
+  if (!worktop(base)) return
+  const mx = (base.w - i.w) / 2,
+    my = (base.d - i.d) / 2
+  for (const y of [0, -my, my])
+    for (const x of [0, -mx, mx, -mx / 2, mx / 2]) {
+      const p = rotate({ x, y }, base.rot)
+      const placed = { ...i, x: base.x + p.x, y: base.y + p.y, rot: base.rot, z: topZ(i, base) }
+      if (onTop(placed, base)) yield placed
+    }
+}
+
+/** Resolve children against the original geometry once, so a moving desk
+ *  never picks up an object it happens to slide under mid-gesture. */
+export function carry(items: Item[], changes: Map<string, Item>, original = items) {
+  for (const i of original) {
+    if (changes.has(i.id) || !portable(i)) continue
+    const base = support(i, original),
+      next = base && changes.get(base.id)
+    if (!base || !next) continue
+    const angle = next.rot - base.rot
+    const p = rotate({ x: i.x - base.x, y: i.y - base.y }, angle)
+    changes.set(i.id, { ...i, x: next.x + p.x, y: next.y + p.y, z: topZ(i, next), rot: (i.rot + angle + 360) % 360 })
+  }
+  return items.map(i => changes.get(i.id) ?? i)
+}
+
+export type Alignment = 'start' | 'center' | 'end' | 'space'
+export const extent = (items: Item[]) => aabb(items.flatMap(i => rectPoly(itemBounds(i))))
+/** Position sets as rigid units. Spacing is measured edge to edge. */
+export function align(units: Item[][], axis: 'x' | 'y', how: Alignment) {
+  const size = axis === 'x' ? 'w' : 'd'
+  const all = extent(units.flat()),
+    list = units.map(items => ({ items, box: extent(items) })).sort((a, b) => a.box[axis] - b.box[axis])
+  const gap = (all[size] - list.reduce((sum, u) => sum + u.box[size], 0)) / (list.length - 1)
+  if (how === 'space' && (gap < 0 || list.length < 3)) return null
+  let cursor = all[axis]
+  const changes = new Map<string, Item>()
+  for (const { items, box } of list) {
+    const start = how === 'space' ? cursor : all[axis] + (all[size] - box[size]) * (how === 'center' ? 0.5 : how === 'end' ? 1 : 0)
+    for (const i of items) changes.set(i.id, { ...i, [axis]: i[axis] + start - box[axis] })
+    cursor += box[size] + gap
+  }
+  return changes
+}

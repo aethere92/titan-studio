@@ -44,3 +44,8 @@
 }
 .stage .leave:hover { color: white; background: rgb(26 23 32 / .88); }
 .stage .leave:focus-visible { outline: 2px solid white; }
+
+@media (max-width: 380px) and (orientation: portrait) {
+  .rail { gap: 1px; padding-inline: 2px; }
+  .rail button { font-size: 10px; min-width: 0; }
+}

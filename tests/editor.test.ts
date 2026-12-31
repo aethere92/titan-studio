@@ -1,0 +1,142 @@
+import { expect, it } from 'vitest'
+import { productById } from '../src/catalog/products'
+import { align, fitTop, onTop } from '../src/model/editor'
+import { buildHouse, roomById } from '../src/model/house'
+import { autoPlace, issues, newItem } from '../src/model/placement'
+import type { Item } from '../src/model/types'
+import { circulation, operatingZones } from '../src/model/validation'
+import { emptyDesign } from '../src/state/design'
+import { pack, unpack } from '../src/state/share'
+import * as S from '../src/state/store'
+import { standUp, viewpoint } from '../src/state/teleport'
+import { useWalker } from '../src/state/walker'
+import { canStand, walkObstacles } from '../src/model/walk'
+
+const house = buildHouse({}),
+  living = roomById(house, 'living')
+const make = (product: string, patch: Partial<Item> = {}): Item => ({
+  ...newItem(productById(product)!),
+  id: product,
+  x: 5200,
+  y: 2600,
+  ...patch,
+})
+function start(...items: Item[]) {
+  S.createVariant('Editor', { ...emptyDesign(), items })
+  S.useStore.setState({ room: null })
+}
+it('fits and carries appliances on rotated, raised counters and respects locked loads', () => {
+  const base = make('k-base', { rot: 90, z: 30, h: 810 }),
+    machine = make('lelit-anna', { x: 4500, z: 0 })
+  expect(fitTop({ ...machine, x: 5470 }, base)?.x).toBeCloseTo(5385)
+  expect(fitTop({ ...machine, x: 5200, w: 620 }, base)).toBeUndefined()
+  expect(onTop({ ...machine, x: 5200, rot: 90 }, base)).toBe(true)
+  expect(autoPlace(productById('bambu-a1')!, living, house, [base])?.z).toBe(840)
+  start(base, machine)
+  S.moveItem(machine.id, 5200, 2600, 80)
+  expect(S.design().items[1].z).toBe(840)
+  S.patchItem(base.id, { h: 890, x: 5800 })
+  expect(S.design().items[1]).toMatchObject({ z: 920, x: 5800 })
+  S.patchItem(machine.id, { locked: true })
+  S.translate([base.id], 100, 0)
+  expect(S.design().items[0].x).toBe(5800)
+  S.patchItem(machine.id, { locked: false })
+  S.moveItem(machine.id, 4500, 2600, 80)
+  expect(S.design().items[1].z).toBe(0)
+})
+it('groups survive links and paste independently into a different configuration', () => {
+  const a = make('arm'),
+    b = make('chair', { x: 6400 })
+  start(a, b)
+  S.selectMany([a.id, b.id])
+  S.groupSelection(true)
+  S.select(b.id)
+  expect(S.useStore.getState().selection).toHaveLength(2)
+  S.copySelection()
+  const key = S.design().items[0].group
+  S.toggleHidden(S.design().items[1])
+  const loaded = unpack(pack('A', S.design())).design
+  expect(loaded.items[1]).toMatchObject({ group: key, hidden: true })
+  expect(issues(a, house, [{ ...a, id: 'hidden', hidden: true }])).toEqual([])
+  start()
+  S.pasteSelection()
+  const copies = S.design().items
+  expect(copies[1].group).toBe(copies[0].group)
+  expect(copies[0].group).not.toBe(key)
+  S.translate([copies[0].id], 50, 0)
+  expect(S.design().items.map(i => i.x)).toEqual([5250, 6450])
+  S.undo()
+  expect(S.design().items.map(i => i.x)).toEqual([5200, 6400])
+  S.undo()
+  expect(S.design().items).toHaveLength(0)
+})
+it('spaces unequal rotated footprints by their edges', () => {
+  const a = make('arm', { x: 0, w: 200 }),
+    b = make('chair', { x: 400, d: 400, rot: 90 }),
+    c = make('desk', { x: 1200, w: 600 })
+  const m = align([[a], [b], [c]], 'x', 'space')!
+  expect(m.get(b.id)!.x).toBeCloseTo(500)
+  expect(m.get(a.id)!.x).toBeCloseTo(0)
+  expect(m.get(c.id)!.x).toBeCloseTo(1200)
+})
+it('checks vertical interference for raised monitors and two-sided moving beds', () => {
+  const desk = make('desk-lift'),
+    screen = make('monitor-c'),
+    shelf = make('k-upper', { z: 1500, h: 300 })
+  const zones = operatingZones(house, [desk, screen, shelf])
+  expect(zones.find(z => z.label.startsWith('Cursă'))?.conflicts).toContain(productById('k-upper')!.name)
+  expect(zones.find(z => z.item === desk && z.label.startsWith('Birou'))?.conflicts).toEqual([])
+  const printer = make('bambu-a1', { rot: 90 }),
+    block = make('arm', { x: 5500, w: 50 })
+  expect(operatingZones(house, [printer, block]).filter(z => z.conflicts.length)).toHaveLength(1)
+})
+it('detects an open dishwasher blocking the opposite unit, but ignores a hidden unit', () => {
+  const dish = make('k-dish', { rot: 270 }),
+    unit = make('k-base', { x: 6100 })
+  for (const hidden of [true, false]) {
+    const z = operatingZones(house, [dish, { ...unit, hidden }])[0]
+    expect(z.conflicts.length > 0).toBe(!hidden)
+  }
+})
+it('marks a roomy spot unreachable when the entrance to the living room is blocked', () => {
+  const door = house.walls.flatMap(w => w.openings).find(o => o.id === 'u-living')!
+  const wall = make('wardrobe', { x: living.x + living.w - 300, y: door.start + door.width / 2, rot: 90, w: 1800 })
+  const level = (items: Item[]) =>
+    circulation(house, items).find(r => r.x <= 5200 && r.x + r.w > 5200 && r.y <= 2600 && r.y + r.d > 2600)?.level
+  expect(level([])).toBe(2)
+  expect(level([wall])).toBe(0)
+})
+it('faces the work surface and stands up off the furniture', () => {
+  const desk = make('desk-lift', { rot: 90 })
+  start(desk)
+  viewpoint(desk)
+  expect(useWalker.getState().yaw).toBeCloseTo(Math.PI / 2)
+  standUp()
+  expect(canStand(useWalker.getState(), walkObstacles(house, [desk]))).toBe(true)
+})
+
+it('prefers a desk for a monitor and the floor over an unsupported placement', () => {
+  const product = productById('monitor')!
+  const desk = make('desk-lift'),
+    night = make('night', { x: 4000 })
+  expect(autoPlace(product, living, house, [night, desk])?.z).toBe(desk.h)
+  expect(autoPlace(product, living, house, [])?.z).toBe(0)
+})
+it('moves all three mounted screens with the desk when it turns, then detaches one', () => {
+  const desk = make('desk-lift')
+  const screens = ['monitor-l', 'monitor-c', 'monitor-r'].map((product, k) => make(product, { x: desk.x + (k - 1) * 577 }))
+  start(desk, ...screens)
+  S.rotateItem(desk.id, 90)
+  expect(
+    S.design()
+      .items.slice(1)
+      .map(i => i.y),
+  ).toEqual([2023, 2600, 3177])
+  S.moveItem('monitor-l', 4000, 2000, 80)
+  S.patchItem(desk.id, { h: 1150 })
+  expect(
+    S.design()
+      .items.slice(1)
+      .map(i => i.z),
+  ).toEqual([0, 1290, 1290])
+})

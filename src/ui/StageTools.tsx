@@ -1,10 +1,10 @@
 import { DropdownMenu as M, Popover as P } from 'radix-ui'
-import { Sun, Sunrise, Sunset, Moon, BrickWall, Check, ChevronDown, CircleHelp, DoorClosed, DoorOpen, Footprints, MapPin, MousePointerClick, Orbit, PencilRuler, Plane, Ruler } from 'lucide-react'
+import { PersonStanding, Scan, Sun, Sunrise, Sunset, Moon, BrickWall, Check, ChevronDown, CircleHelp, DoorClosed, DoorOpen, Footprints, MapPin, MousePointerClick, Orbit, PencilRuler, Plane, Ruler } from 'lucide-react'
 import { area, roomAt } from '../model/house'
 import type { RoomId } from '../model/types'
 import { cm, m2 } from '../model/units'
 import { select, showHelp, useHouse, useStore } from '../state/store'
-import { goRoom, setFly } from '../state/teleport'
+import { standUp, goRoom, setFly } from '../state/teleport'
 import { useWalker } from '../state/walker'
 import { Btn, IconBtn } from './kit'
 import { useStage } from './responsive'
@@ -14,6 +14,7 @@ import menu from './menu.module.css'
 const wallModes = { auto: 'Pereți: automat', low: 'Pereți: joși', high: 'Pereți: întregi' } as const
 export function StageTools() {
   const view = useStore((v) => v.view), splitWalk = useStore((v) => v.splitWalk), walls = useStore((v) => v.walls)
+  const marquee = useStore(v => v.marquee), seated = useWalker(w => w.seated)
   const showDims = useStore((v) => v.showDims), measuring = useStore((v) => v.measuring)
   const doors = useStore((v) => v.showDoors), objects = useStore((v) => v.pickObjects), help = useStore((v) => v.help), fly = useStore((v) => v.fly)
   const { plan, scene, split } = useStage(), walking = view === 'walk' || (view === 'split' && splitWalk), orbit = view === '3d' || (view === 'split' && scene && !splitWalk)
@@ -22,15 +23,18 @@ export function StageTools() {
       <div className={s.left}><RoomPicker walking={walking} />{scene && !split && <DayTime />}</div>
       {plan && (
         <div className={s.plan} data-split={split || undefined}>
+          <IconBtn label="Selectează prin dreptunghi" aria-pressed={marquee} onClick={() => useStore.setState({marquee: !marquee, measuring: false})}><Scan /></IconBtn>
           <IconBtn label="Lanțuri de cote" aria-pressed={showDims} onClick={() => useStore.setState({ showDims: !showDims })}><PencilRuler /></IconBtn>
-          <IconBtn label="Măsoară între două puncte" aria-pressed={measuring} onClick={() => { select(null); useStore.setState({ measuring: !measuring }) }}><Ruler /></IconBtn>
+          <IconBtn label="Măsoară între două puncte" aria-pressed={measuring} onClick={() => { select(null); useStore.setState({ measuring: !measuring, marquee: false }) }}><Ruler /></IconBtn>
         </div>
       )}
       {scene && (
         <div className={s.scene} data-walking={walking || undefined} data-split={split || undefined}>
+          {orbit && !plan && <IconBtn label="Selectează prin dreptunghi" aria-pressed={marquee} onClick={() => useStore.setState({marquee: !marquee, measuring: false})}><Scan /></IconBtn>}
           {split && <DayTime />}
           {view === 'split' && <IconBtn label={splitWalk ? 'Vezi din exterior' : 'Plimbă-te aici'} aria-pressed={splitWalk} onClick={() => useStore.setState({ splitWalk: !splitWalk })}>{splitWalk ? <Orbit /> : <Footprints />}</IconBtn>}
-          {walking && <Btn aria-label="Zbor" aria-pressed={fly} title={fly ? 'Aterizează (G)' : 'Zboară liber, și prin pereți (G)'} onClick={() => setFly(!fly)}><Plane /><span>Zbor</span></Btn>}
+          {walking && seated && <IconBtn label="Ridică-te" onClick={standUp}><PersonStanding /></IconBtn>}
+          {walking && !seated && <Btn aria-label="Zbor" aria-pressed={fly} title={fly ? 'Aterizează (G)' : 'Zboară liber, și prin pereți (G)'} onClick={() => setFly(!fly)}><Plane /><span>Zbor</span></Btn>}
           <Btn aria-label="Uși" aria-pressed={doors} title={doors ? 'Ascunde ușile' : 'Arată ușile'} onClick={() => useStore.setState({ showDoors: !doors })}>{doors ? <DoorClosed /> : <DoorOpen />}<span>Uși</span></Btn>
           {walking && <IconBtn label={objects ? 'Click-ul selectează obiecte. Apasă ca să mergi din nou' : 'Selectează obiecte cu click'} aria-pressed={objects} onClick={() => { select(null); useStore.setState({ pickObjects: !objects }) }}><MousePointerClick /></IconBtn>}
           {walking && <IconBtn label="Cum mă mișc" aria-pressed={help} onClick={() => showHelp(!help)}><CircleHelp /></IconBtn>}

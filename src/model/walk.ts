@@ -12,7 +12,7 @@ export function walkObstacles(house: House, items: Item[]): Poly[] {
     // The sill projects 50 mm into the balcony at waist height.
     ...house.walls.filter(w => w.id === 'balcon-sud').map(w => rectPoly({ ...w, y: w.y - 50, d: w.d + 50 })),
     ...house.solids.map(rectPoly),
-    ...items.filter((i) => i.z < 1700 && i.z + i.h > 120).flatMap(itemPolys),
+    ...items.filter((i) => !i.hidden && i.z < 1700 && i.z + i.h > 120).flatMap(itemPolys),
   ]
 }
 export const canStand = (p: Point, obs: Poly[], radius = RADIUS) => obs.every((o) => pointDistance(p, o) >= radius)

@@ -1,3 +1,4 @@
+import { portable } from '../model/editor'
 import { publicFile } from '../pages'
 import { ArrowLeft, ArrowLeftRight, Plus, Search, X } from 'lucide-react'
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
@@ -21,7 +22,9 @@ function place(p: Product) {
   const st = useStore.getState(); if (st.preview) return void toast('Salvează întâi amenajarea nouă.')
   if (st.incoming) return void toast('Salvează copia primită ca să o poți edita.')
   const d = design(), h = getHouse(d.house), room = roomById(h, st.room ?? homeRoom[p.cat] ?? 'living'), at = autoPlace(p, room, h, d.items)
-  addItem(at ?? { ...newItem(p), x: room.x + room.w / 2, y: room.y + room.d / 2 })
+  const fresh = newItem(p)
+  addItem(at ?? { ...fresh, z: portable(fresh) ? 0 : fresh.z, x: room.x + room.w / 2, y: room.y + room.d / 2 })
+  if (at && !at.z && portable(at)) return toast('N-am găsit un blat liber. Trage obiectul pe suprafața dorită.')
   toast(at ? `${p.name} · adăugat în ${room.name}` : `${p.name} nu are loc liber în ${room.name}. L-am pus în centru.`)
 }
 /** Mouse: drag a card straight into the plan or the 3D room; it snaps while it moves. */
@@ -31,10 +34,10 @@ function startDrag(p: Product, e: React.PointerEvent) {
   const move = (m: PointerEvent) => {
     if (!went && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return
     if (!went) { went = true; document.body.style.cursor = 'grabbing' }
-    const at = dropPoint(m.clientX, m.clientY)
+    const at = dropPoint(m.clientX, m.clientY, p)
     if (!at) { if (id) { end(true); select(null); id = null } return }
-    if (!id) { begin(); id = addItem({ ...newItem(p), ...at }); if (!id) return stop() }
-    patchItem(id, { ...at, rot: orient(p, at, getHouse(design().house)) }); moveItem(id, at.x, at.y, 120)
+    if (!id) { begin(); const fresh = newItem(p); id = addItem({ ...fresh, z: portable(fresh) ? 0 : fresh.z, ...at }); if (!id) return stop() }
+    patchItem(id, { ...at, rot: at.rot ?? orient(p, at, getHouse(design().house)) }); moveItem(id, at.x, at.y, 120)
   }
   const stop = () => { document.body.style.cursor = ''; removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up) }
   const up = (u: PointerEvent) => { stop(); end(u.type === 'pointercancel'); if (went) addEventListener('click', (c) => c.stopPropagation(), { capture: true, once: true }) }

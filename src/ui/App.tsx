@@ -1,12 +1,15 @@
+import { ChecksPanel } from './ChecksPanel'
+import { useWalker } from '../state/walker'
 import { Tooltip } from 'radix-ui'
-import { ArmchairIcon, LayoutTemplate, Minimize, PaintRoller, Ruler } from 'lucide-react'
+import { ArmchairIcon, ScanSearch, LayoutTemplate, Minimize, PaintRoller, Ruler } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { PlanView } from '../plan/PlanView'
 import { arrowDelta, editingControl } from '../state/keyboard'
 import { decode, linkCode } from '../state/share'
-import { duplicateItem, translate, receive, redo, removeItem, rotateItem, nudge, select, toast, undo, useSelected, useStore, type Panel } from '../state/store'
+import { copySelection, pasteSelection, groupSelection, duplicateItem, translate, receive, redo, removeItem, rotateItem, nudge, select, toast, undo, useSelected, useStore, type Panel } from '../state/store'
 import { cameras } from '../state/session'
 import { ensureStanding, setFly } from '../state/teleport'
+import { ObjectsPanel } from './ItemList'
 import { CatalogPanel } from './CatalogPanel'
 import { DimsPanel } from './DimsPanel'
 import { FinishesPanel } from './FinishesPanel'
@@ -26,7 +29,7 @@ const load3D = () => import('../scene/SceneView')
 const SceneView = lazy(load3D)
 
 const tabs: { id: Exclude<Panel, null>; label: string; icon: typeof Ruler }[] = [
-  { id: 'setups', label: 'Amenajări', icon: LayoutTemplate }, { id: 'catalog', label: 'Obiecte', icon: ArmchairIcon }, { id: 'finishes', label: 'Finisaje', icon: PaintRoller }, { id: 'dims', label: 'Dimensiuni', icon: Ruler },
+  { id: 'setups', label: 'Amenajări', icon: LayoutTemplate }, { id: 'catalog', label: 'Obiecte', icon: ArmchairIcon }, { id: 'finishes', label: 'Finisaje', icon: PaintRoller }, { id: 'dims', label: 'Dimensiuni', icon: Ruler }, { id: 'checks', label: 'Verifică', icon: ScanSearch },
 ]
 
 export function App() {
@@ -41,8 +44,8 @@ export function App() {
   // Opened straight on the plan, the 3D engine arrives while the browser is idle.
   useEffect(() => { const t = setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(() => void load3D()) : void load3D()), 600); return () => clearTimeout(t) }, [])
   useEffect(() => {
-    if (walking && !cameras.resumeWalk) ensureStanding(room)
-    if (!walking) setFly(false)
+    if (walking && !cameras.resumeWalk && !useWalker.getState().seated) ensureStanding(room)
+    if (!walking) { setFly(false); useWalker.setState({ seated: false }) }
     cameras.resumeWalk = false
   }, [walking]) // eslint-disable-line
   useEffect(() => {
@@ -70,7 +73,7 @@ export function App() {
         </aside>}
         {!replacing && panel && !(selected && isPhone()) && (
           <aside data-drawer className={s.panel} aria-label={tabs.find((t) => t.id === panel)!.label}>
-            {panel === 'setups' ? <SetupsPanel /> : panel === 'catalog' ? <CatalogPanel /> : panel === 'finishes' ? <FinishesPanel /> : <DimsPanel />}
+            {panel === 'setups' ? <SetupsPanel /> : panel === 'catalog' ? <ObjectsPanel /> : panel === 'finishes' ? <FinishesPanel /> : panel === 'checks' ? <ChecksPanel /> : <DimsPanel />}
           </aside>
         )}
         <main data-stage={stage.split ? 'split' : undefined} className={cx(s.stage, stage.split && s.split)} onContextMenu={(e) => e.preventDefault()}>
@@ -97,7 +100,7 @@ export function App() {
 /** Dimensions are explained on the plan, so that panel brings the plan along. */
 function openPanel(panel: Panel) {
   const { view } = useStore.getState()
-  useStore.setState({ panel, ...(panel === 'dims' ? { room: null, view: view === '3d' || view === 'walk' ? 'plan' as const : view } : {}) })
+  useStore.setState({ panel, marquee: false, ...(panel === 'dims' ? { room: null, view: view === '3d' || view === 'walk' ? 'plan' as const : view } : {}) })
   if (panel) { select(null); useStore.setState({ help: false }) }
 }
 
@@ -122,9 +125,12 @@ function useShortcuts() {
       if (key === 'escape') {
         if (useStore.getState().preview) return leavePreview()
         if (replacing) return useStore.setState({ replacing: false })
-        useStore.setState({ measuring: false }); select(null); return
+        useStore.setState({ measuring: false, marquee: false }); select(null); return
       }
+      if (!replacing && mod && key === 'v' && useStore.getState().copied) { e.preventDefault(); pasteSelection(); return }
       if (!id || replacing) return
+      if (mod && key === 'c' && !window.getSelection()?.toString()) { e.preventDefault(); copySelection(); return }
+      if (mod && key === 'g') { e.preventDefault(); groupSelection(!e.shiftKey); return }
       if (selection.length > 1 && !key.startsWith('arrow')) return
       if (mod && key === 'd') { e.preventDefault(); duplicateItem(id); return }
       if (mod) return

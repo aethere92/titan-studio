@@ -1,3 +1,4 @@
+import { standUp } from '../state/teleport'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
@@ -6,7 +7,7 @@ import type { Point } from '../model/types'
 import { follow, stepBy, type walkObstacles } from '../model/walk'
 import { useHouse, useStore } from '../state/store'
 import { setFly } from '../state/teleport'
-import { EYE, joystick, lens, useWalker } from '../state/walker'
+import { joystick, lens, useWalker } from '../state/walker'
 import { cameras } from '../state/session'
 import { editingControl } from '../state/keyboard'
 import { wheelKind } from '../state/wheel'
@@ -147,6 +148,7 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
     const dt = Math.min(raw, 0.05), w = useWalker.getState(), k = (...c: string[]) => (c.some((x) => keys.current.has(x)) ? 1 : 0)
     const fly = useStore.getState().fly, turn = fly ? k('ArrowLeft') - k('ArrowRight') : k('ArrowLeft', 'KeyQ') - k('ArrowRight', 'KeyE'), rise = fly ? k('KeyE') - k('KeyQ') + joystick.z : 0
     const f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - joystick.y, r = k('KeyD') - k('KeyA') + joystick.x
+    if (w.seated && (f || r)) { standUp(); return }
     let { x, y, z, yaw, path } = w
     if (turn) yaw += turn * dt * 1.9
     if (fly) {
@@ -158,7 +160,7 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
     } else if (path.length) { const s = follow({ x, y }, path, 2100 * dt, obstacles); ({ x, y } = s.at); path = s.path }
     if (x !== w.x || y !== w.y || z !== w.z || yaw !== w.yaw || path !== w.path) useWalker.setState({ x, y, z, yaw, path })
     const cam = camera as T.PerspectiveCamera
-    cam.position.set(x / 1000, (fly ? z : EYE) / 1000, y / 1000); cam.rotation.set(w.pitch, yaw + Math.PI, 0)
+    cam.position.set(x / 1000, z / 1000, y / 1000); cam.rotation.set(w.pitch, yaw + Math.PI, 0)
     const fov = narrow(lens.fov, part); if (Math.abs(cam.fov - fov) > 0.001) { cam.fov = fov; cam.updateProjectionMatrix() }
     cam.updateMatrixWorld()
     const el = mark.current, at = path.length ? path[path.length - 1] : hover.at

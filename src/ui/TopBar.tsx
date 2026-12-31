@@ -26,7 +26,7 @@ export function TopBar({ tourButton }: { tourButton?: RefObject<HTMLButtonElemen
   return (
     <header className={s.bar}>
       <VariantMenu disabled={preview} />
-      <ToggleGroup.Root type="single" className={s.views} value={view} onValueChange={(v) => v && useStore.setState({ view: v as View, measuring: false })} aria-label="Vedere">
+      <ToggleGroup.Root type="single" className={s.views} value={view} onValueChange={(v) => v && useStore.setState({ view: v as View, measuring: false, marquee: false })} aria-label="Vedere">
         {/* Pointer clicks return arrows to the workspace. Keyboard users can still navigate the group. */}
         {views.map(({ id, label, icon: Icon }) => (
           <ToggleGroup.Item key={id} value={id} onClick={(e) => { if (e.detail) e.currentTarget.blur() }}><Icon />{label}</ToggleGroup.Item>

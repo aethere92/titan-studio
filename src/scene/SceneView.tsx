@@ -1,12 +1,16 @@
+import { Marquee } from './Marquee'
+import { fitTop, portable, worktop } from '../model/editor'
+import { standUp } from '../state/teleport'
+import { Checks3D } from './Checks3D'
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as T from 'three'
 import { roomAt } from '../model/house'
 import type { Item, Point, RoomId, Side } from '../model/types'
-import { issues } from '../model/placement'
+import { issues, newItem, type Placed } from '../model/placement'
 import { canStand, route, walkObstacles } from '../model/walk'
 import { registerDrop } from '../state/drop'
-import { additive, begin, end, moveItem, select, toast, useDesign, useHouse, useSelected, useStore } from '../state/store'
+import { design as currentDesign, additive, begin, end, moveItem, select, toast, useDesign, useHouse, useSelected, useStore } from '../state/store'
 import { useWalker } from '../state/walker'
 import { describe } from '../light/describe'
 import { lightAt } from '../light/sky'
@@ -96,7 +100,19 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
     const p = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -h), new T.Vector3())
     return p && p.distanceTo(camera.position) < 60 ? { x: p.x * 1000, y: p.z * 1000 } : null
   }, [gl, camera])
-  useEffect(() => (host.current ? registerDrop(host.current, ground) : undefined), [ground, host])
+  // A worktop and the floor project to different pixels in perspective.
+  const surfaceAt = useCallback((x:number, y:number, item:Placed, orient=false) => {
+    if (!portable(item)) return
+    const bases = currentDesign().items.filter(worktop).sort((a,b) => b.z+b.h-a.z-a.h)
+    for (const base of bases) {
+      const hit = ground(x,y,(base.z+base.h)/1000)
+      if (!hit) continue
+      const rot = orient ? base.rot : item.rot
+      const p = fitTop({ ...item,...hit,rot },base)
+      if (p) return { x:p.x, y:p.y, rot }
+    }
+  },[ground])
+  useEffect(() => host.current ? registerDrop(host.current, (x,y,p) => surfaceAt(x,y,newItem(p),true) ?? ground(x,y)) : undefined, [ground,host,surfaceAt])
 
   /* Only the selected object can be dragged, so turning the view never moves furniture by accident.
      The grabbed point stays under the pointer, on a plane at the height where it was grabbed. */
@@ -113,6 +129,8 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
       if (!m.buttons && m.pointerType === 'mouse') return up(m)
       if (!went && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 5) return
       if (!went) { went = true; begin() }
+      const hit = !m.altKey && useStore.getState().selection.length === 1 && surfaceAt(m.clientX,m.clientY,item)
+      if (hit) return moveItem(item.id,hit.x,hit.y,80)
       const q = ground(m.clientX, m.clientY, h); if (q) moveItem(item.id, q.x + dx, q.y + dy, m.altKey ? 0 : 80)
     }
     const up = (m: PointerEvent) => {
@@ -121,7 +139,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
     }
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
-  }, [ground])
+  }, [ground,surfaceAt])
 
   /* What a click on the building means depends on what the person is doing: painting, walking or just looking. */
   const now = useRef({ walking, house, obstacles }); now.current = { walking, house, obstacles }
@@ -153,6 +171,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
           if (painting()) return pick(roomAt(house, at.x, at.y)?.id, 'floor')
           if (!walking || (!useStore.getState().tourFull && useStore.getState().selection.length)) return select(null)
           if (useStore.getState().fly) return
+          standUp()
           const path = route(useWalker.getState(), at, house, obstacles)
           if (path.length) { useWalker.setState({ path }); invalidate() } else toast('Nu se poate ajunge acolo. Alege un loc liber pe podea.')
         },
@@ -166,10 +185,12 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
       <primitive object={sun} /><primitive object={target} />
       {software ? <AdaptiveResolution /> : <Renderer sun={sun} daylight={daylight} />}
       <House3D house={house} finishes={design.finishes} walls={walls} room={room} walking={walking} doors={doors} on={surfaces} marked={paintRoom && surface !== 'floor' && surface !== 'walls' ? { room: paintRoom, side: surface } : null} />
-      {warm && design.items.map((i) => <Item3D key={i.id} item={i} walking={walking} onGrab={grab} />)}
+      <Checks3D />
+      {warm && design.items.filter(i => !i.hidden).map((i) => <Item3D key={i.id} item={i} walking={walking} onGrab={grab} />)}
       {!full && selected && (selection.length > 1 || multi || replacing
         ? design.items.filter(i => selection.includes(i.id)).map(i => <Outline key={i.id} item={i} bad={!!issues(i, house, design.items, i.id).length} />)
         : <Selection3D item={selected} ground={ground} />)}
+      {!walking && <Marquee />}
       {walking ? <WalkRig obstacles={obstacles} /> : <OrbitRig />}
     </>
   )

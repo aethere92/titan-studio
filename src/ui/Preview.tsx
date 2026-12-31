@@ -9,7 +9,7 @@ import s from './SetupsPanel.module.css'
 
 /** The arranged room from above, drawn from the same data that furnishes it. */
 export const Preview = memo(function Preview({ room, data, house }: { room: RoomId; data: Contents; house: House }) {
-  const items = useMemo(() => [...data.items].sort((a, b) => a.z + a.h - b.z - b.h), [data])
+  const items = useMemo(() => data.items.filter(i => !i.hidden).sort((a, b) => a.z + a.h - b.z - b.h), [data])
   const own = house.rooms.filter((r) => parts(room).includes(r.id)), x = Math.min(...own.map((r) => r.x)) - 130, y = Math.min(...own.map((r) => r.y)) - 130
   const w = Math.max(...own.map((r) => r.x + r.w)) + 130 - x, d = Math.max(...own.map((r) => r.y + r.d)) + 130 - y
   return (

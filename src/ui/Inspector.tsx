@@ -1,3 +1,4 @@
+import { EditTools } from './EditTools'
 import { ArrowLeftRight, ListChecks, LockKeyhole, ArrowUpRight, ChevronDown, ChevronUp, CopyPlus, RotateCcw, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react'
 import { useMemo } from 'react'
 import { equipment, productById, swatches } from '../catalog/products'
@@ -41,7 +42,7 @@ export function Inspector({ item }: { item: Item }) {
         {field('Unghi', item.rot, (v) => patchItem(item.id, { rot: turn(v) }), { unit: '°', min: -360, hideLabel: true })}
       </div>
       <div className={s.actions}>
-        <Btn tone="soft" onClick={() => duplicateItem(item.id)}><CopyPlus />Copie</Btn>
+        <Btn tone="soft" onClick={() => duplicateItem(item.id)}><CopyPlus />Duplică</Btn>
         <Btn disabled={item.locked} tone="danger" onClick={() => removeItem(item.id)}><Trash2 />Șterge</Btn>
         <Btn aria-expanded={open} onClick={() => useStore.setState({ details: !open })}>Detalii{open ? <ChevronDown /> : <ChevronUp />}</Btn>
       </div>
@@ -54,6 +55,7 @@ export function Inspector({ item }: { item: Item }) {
           <label><input type="checkbox" checked={!!item.owned} onChange={e => patchItem(item.id, { owned: e.target.checked })} />Dețin piesa</label>
           <label><input type="checkbox" checked={!!item.locked} onChange={e => patchItem(item.id, { locked: e.target.checked })} />Blochează poziția</label>
         </div>
+        <EditTools items={[item]} />
         <h3>Spațiu liber în jur, ca pe plan</h3>
         <div className={s.grid2}>
           {(['w', 'e', 'n', 's'] as Side[]).map((side) => { const g = free.find((x) => x.side === side); return g ? field(sideName[side], g.dist, (v) => setGap(side, v)) : <span key={side} /> })}
@@ -82,8 +84,9 @@ function GroupInspector({ items, multi }: { items: Item[]; multi: boolean }) {
         <h2>{items.length === 1 ? 'Un obiect selectat' : items.length + ' obiecte selectate'}</h2>
         <IconBtn label="Deselectează tot" onClick={() => select(null)}><X /></IconBtn>
       </div>
-      <p className={s.hint}>{multi ? 'Atinge obiectele pentru a le adăuga sau scoate.' : 'Shift + click schimbă selecția.'} Trage de o piesă pentru a muta grupul.</p>
+      <p className={s.hint}>{multi ? 'Atinge obiectele pentru a le adăuga sau scoate.' : isPhone() ? 'Folosește „Adaugă piese” pentru selecție.' : 'Shift + click schimbă selecția.'} Trage de o piesă pentru a muta grupul.</p>
       {locked && <p className={s.warning}>Scoate piesele blocate pentru a muta grupul.</p>}
+      <EditTools items={items} />
       <div className={s.members}>
         {items.map(i => {
           const label = productById(i.product)!.name, conflict = issues(i, house, all, i.id)[0]

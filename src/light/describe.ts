@@ -27,6 +27,7 @@ export function describe(house: House, items: Item[], finishes: Finishes, open: 
     return { min: [r.x / 1000, 0, r.y / 1000], max: [(r.x + r.w) / 1000, H, (r.y + r.d) / 1000], floor: albedo(floorById(f.floor).color), walls: { n: paint('n'), e: paint('e'), s: paint('s'), w: paint('w') } }
   })
   for (const i of items) {
+    if (i.hidden) continue
     const p = productById(i.product); if (!p) continue
     const rot = (-i.rot * Math.PI) / 180, c = Math.cos(rot), s = Math.sin(rot)
     const put = (x: number, y: number) => [(i.x + x * c + y * s) / 1000, (i.y - x * s + y * c) / 1000]

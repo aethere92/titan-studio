@@ -25,7 +25,7 @@ function workspace(s: State) {
     showDims, measuring, selection, multi, replacing, details, incoming, preview } = s
   const active = s.variants.find(v => v.id === activeId)!
   return {
-    activeId, updated: active.updated, minutes: s.minutes, help: s.help, view, room, panel, walls, showDoors, splitWalk, pickObjects, fly, paintRoom, surface,
+    activeId, list: s.list, heat: s.heat, volumes: s.volumes, axes: s.axes, updated: active.updated, minutes: s.minutes, help: s.help, view, room, panel, walls, showDoors, splitWalk, pickObjects, fly, paintRoom, surface,
     showDims, measuring, selection, multi, replacing, details, incoming,
     preview: preview && { id: preview.setup.id, keepOwned: preview.keepOwned, origin: preview.origin },
     ids: active.design.items.map(i => i.id), filters, plan: cameras.plan, orbit: cameras.orbit,
@@ -53,6 +53,7 @@ function restore() {
   const validRoom = (id: RoomId | null) => rooms.some(r => r.id === id) ? id : null
   const { view, panel, walls, showDoors, splitWalk, pickObjects, fly, surface, showDims, measuring, details, pose } = saved
   useStore.setState({
+    list: !!saved.list, heat: !!saved.heat, volumes: saved.volumes ?? true, axes: !!saved.axes,
     help: saved.help ?? s.help,
     minutes: Number.isInteger(saved.minutes) && saved.minutes >= 0 && saved.minutes < 1440 ? saved.minutes : 600,
     view, room: validRoom(saved.room), panel, walls, showDoors, splitWalk, pickObjects, fly,
