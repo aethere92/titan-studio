@@ -4,7 +4,7 @@ import type { Product } from '../catalog/products'
 import { snapAngle } from '../model/geometry'
 import { carry, align, extent, fitTop, portable, support, topZ, type Alignment } from '../model/editor'
 import { getHouse, roomAt } from '../model/house'
-import { newItem, snap, type Placed } from '../model/placement'
+import { newItem, snap, snapAxis, type Placed } from '../model/placement'
 import { emptyDesign, uid } from './design'
 import { exampleDesign, sketchDesign } from './seed'
 import type { useWalker } from './walker'
@@ -341,6 +341,26 @@ export function translate(ids: string[], dx: number, dy: number, dz = 0) {
   const moving = design().items.filter(i => group.has(i.id))
   const lift = Math.max(-Math.min(...moving.map(i => i.z)), Math.min(dz, 5000 - Math.max(...moving.map(i => i.z))))
   transform(new Map(moving.map(i => [i.id, { ...i, x: i.x + dx, y: i.y + dy, z: i.z + lift }])))
+}
+
+export function moveOnAxis(ids: string[], axis: 'x' | 'y' | 'z', target: number, fine: boolean) {
+  const d = design(), first = d.items.find(i => i.id === ids[0])
+  if (!first) return
+  let by = target - first[axis]
+  if (!fine) {
+    const members = selectionMembers(d.items, ids)
+    const moving = new Set(members.map(i => i.id))
+    // A worktop carries its original load. Never snap to that same load mid-drag.
+    const original = gesture?.items ?? d.items
+    for (const i of original) {
+      if (moving.has(i.id) || !portable(i)) continue
+      const base = support(i, original)
+      if (base && moving.has(base.id)) moving.add(i.id)
+    }
+    const others = d.items.filter(i => !moving.has(i.id) && !i.hidden)
+    by = snapAxis(members, others, getHouse(d.house), axis, by, 80)
+  }
+  translate(ids, axis === 'x' ? by : 0, axis === 'y' ? by : 0, axis === 'z' ? by : 0)
 }
 
 export function moveItem(id: string, x: number, y: number, reach: number) {

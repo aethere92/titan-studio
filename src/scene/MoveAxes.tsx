@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { Vector3 } from 'three'
 import type { Item } from '../model/types'
 import { extent } from '../model/editor'
-import { begin, design, end, translate } from '../state/store'
+import { begin, end, moveOnAxis } from '../state/store'
 import { touch } from './frame'
 import { overlay } from './rigs'
 
@@ -52,10 +52,7 @@ export function MoveAxes({ items }: { items: Item[] }) {
           if (m.pointerId !== e.pointerId) return
           const delta = ((m.clientX - e.clientX) * x + (m.clientY - e.clientY) * y) / len
           const step = m.altKey ? 1 : 10
-          const current = design().items.find(i => i.id === first.id)
-          if (!current) return
-          const by = start + Math.round(delta / step) * step - current[axis]
-          translate(ids, k === 0 ? by : 0, k === 1 ? by : 0, k === 2 ? by : 0)
+          moveOnAxis(ids, axis, start + Math.round(delta / step) * step, m.altKey)
         }
       }
       button.onpointerup =

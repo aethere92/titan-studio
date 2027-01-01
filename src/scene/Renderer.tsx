@@ -7,7 +7,8 @@ import { mirrorRoom } from './reflect'
 import { coarse } from './quality'
 
 /**
- * Moving: one antialiased image with contact shading, at a size the machine can keep up with.
+ * Editing: one antialiased image at the full drawing-buffer resolution.
+ * Only camera navigation uses the adaptive pixel budget.
  * Standing still: the same view is averaged over a few slightly shifted frames (sub-pixel, shading pattern, sun position),
  * which gives smooth edges and soft shadows. Then nothing is drawn until something changes.
  */
@@ -107,19 +108,20 @@ export function Renderer({ sun, daylight }: { sun: T.DirectionalLight; daylight:
   useFrame(() => {
     if (size.width < 2 || size.height < 2) return
     const now = performance.now(); camera.updateMatrixWorld()
-    const changed = r.seen !== frame.version || !r.view.equals(camera.matrixWorld) || !r.proj.equals(camera.projectionMatrix)
+    const navigating = !r.view.equals(camera.matrixWorld) || !r.proj.equals(camera.projectionMatrix)
+    const changed = r.seen !== frame.version || navigating
     exposure(camera.position, r.goal); if (!r.eye.x) r.eye.copy(r.goal)
     const adapting = r.eye.distanceTo(r.goal) > 0.01 * r.goal.y; if (adapting) { r.eye.lerp(r.goal, 0.12); invalidate() }
     if (changed || adapting) {
       const gap = now - r.last; r.last = now
-      if (gap < 120) {
+      if (navigating && gap < 120) {
         r.avg += (gap - r.avg) * 0.12
         if (r.avg > 21) { r.budget = Math.max(LEAST, r.budget * 0.75); r.avg = 14 } else if (r.avg < 13) r.budget = Math.min(MOVING, r.budget * 1.01)
       }
       r.seen = frame.version; r.view.copy(camera.matrixWorld); r.proj.copy(camera.projectionMatrix)
       if (r.n > 0) { sun.position.copy(sunAt); gl.shadowMap.needsUpdate = true }
       r.n = 0
-      draw(r.move, r.budget, 0)
+      draw(r.move, navigating ? r.budget : STILL, 0)
       clearTimeout(r.timer); r.timer = window.setTimeout(() => invalidate(), 130)
     } else if (now - r.last >= 120 && r.n < FRAMES) {
       if (r.n === 0 && scene.background) mirrorRoom.update(gl, scene, camera.position)

@@ -8,6 +8,7 @@ async function test(mobile) {
   try {
     const p = await browser.newPage({
       viewport: mobile ? { width: 390, height: 750 } : { width: 1366, height: 850 },
+      deviceScaleFactor: 2,
       hasTouch: mobile,
       isMobile: mobile,
     })
@@ -121,10 +122,32 @@ async function test(mobile) {
     await groupZ.waitFor()
     await p.getByText('Se pregătește vederea 3D…').waitFor({ state: 'hidden' })
     await p.waitForTimeout(500)
+    // Inspect both the canvas (software renderer) and the internal scene viewport (GPU).
+    const resolution = await p.locator('canvas').evaluate(canvas => {
+      const gl = canvas.getContext('webgl2')
+      const draw = gl.drawArrays
+      const { width, height } = canvas
+      const sizes = []
+      gl.drawArrays = function(mode, first, count) {
+        if (mode === gl.LINES && count === 24) sizes.push(Array.from(gl.getParameter(gl.VIEWPORT)).slice(2))
+        return draw.call(this, mode, first, count)
+      }
+      window.endProbe = () => {
+        gl.drawArrays = draw
+        return { sizes, canvas: [canvas.width, canvas.height] }
+      }
+      return [width, height]
+    })
     const handle = await groupZ.boundingBox()
     await p.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
     await p.mouse.down()
     await p.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - 20, { steps: 6 })
+    await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    const during = await p.evaluate(() => window.endProbe())
+    assert.deepEqual(during.canvas, resolution)
+    assert.ok(during.sizes.length > 0, 'No selection outlines drawn during drag')
+    for (const size of during.sizes) assert.deepEqual(size, resolution)
+    console.log('✓ Z drag at', resolution.join(' × '))
     await p.mouse.up()
     await p.waitForFunction(() => JSON.parse(localStorage.getItem('titan-studio.v3')).variants[0].design.items[0].z > 0)
     const raised = await saved()

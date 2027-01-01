@@ -1,4 +1,4 @@
-import { fitTop, portable, surfaceSlots, topZ, worktop } from './editor'
+import { fitTop, onTop, portable, surfaceSlots, topZ, worktop } from './editor'
 import { footprint, isFlat, isFree, productById, type Product } from '../catalog/products'
 import { aabb, itemBounds, overlaps, placeRect, rectPoly, type Poly } from './geometry'
 import { openingRect, roomAt } from './house'
@@ -87,24 +87,52 @@ export function gaps(item: Placed, house: House, items: Item[], selfId?: string)
   return out
 }
 
+function faceSnap(b: Rect, obs: Obstacle[], horizontal: boolean, reach: number) {
+  const [lo, size, c0, c1] = horizontal ? [b.x, b.w, b.y, b.y + b.d] : [b.y, b.d, b.x, b.x + b.w]
+  let best = reach, delta: number | null = null
+  const attempt = (v: number) => { if (Math.abs(v) < best) { best = Math.abs(v); delta = v } }
+  for (const o of obs) {
+    const [a, s, p, q] = horizontal ? [o.x, o.w, o.y, o.y + o.d] : [o.y, o.d, o.x, o.x + o.w]
+    const cross = Math.min(c1, q) - Math.max(c0, p)
+    if (cross > 1) { attempt(a - lo - size); attempt(a + s - lo) }
+    else if (!o.wall && cross > -600) { attempt(a - lo); attempt(a + s - lo - size) }
+  }
+  return delta
+}
+
 /** Snaps to walls and neighbours, otherwise to a 1 cm grid. */
 export function snap(item: Placed, house: House, items: Item[], selfId: string | undefined, reach: number): Point {
   const b = itemBounds(item), obs = obstacles(house, items, item, selfId)
-  const axis = (lo: number, size: number, c0: number, c1: number, horizontal: boolean) => {
-    let best = reach, delta: number | null = null
-    const attempt = (v: number) => { if (Math.abs(v) < best) { best = Math.abs(v); delta = v } }
-    for (const o of obs) {
-      const [a, s, p, q] = horizontal ? [o.x, o.w, o.y, o.y + o.d] : [o.y, o.d, o.x, o.x + o.w]
-      const cross = Math.min(c1, q) - Math.max(c0, p)
-      if (cross > 1) { attempt(a - lo - size); attempt(a + s - lo) }
-      else if (!o.wall && cross > -600) { attempt(a - lo); attempt(a + s - lo - size) }
+  const dx = faceSnap(b, obs, true, reach) ?? Math.round(b.x / 10) * 10 - b.x
+  const dy = faceSnap(b, obs, false, reach) ?? Math.round(b.y / 10) * 10 - b.y
+  return { x: Math.round((item.x + dx) * 2) / 2, y: Math.round((item.y + dy) * 2) / 2 }
+}
+
+/** All members get the same correction, strictly along the dragged axis. */
+export function snapAxis(members: Item[], others: Item[], house: House, axis: 'x' | 'y' | 'z', by: number, reach: number) {
+  let best = reach, correction = 0
+  const attempt = (delta: number) => {
+    if (Math.abs(delta) < best) { best = Math.abs(delta); correction = delta }
+  }
+  for (const member of members) {
+    if (member.hidden) continue
+    const candidate = { ...member, [axis]: member[axis] + by }
+    if (axis !== 'z') {
+      const delta = faceSnap(itemBounds(candidate), obstacles(house, others, candidate), axis === 'x', best)
+      if (delta !== null) attempt(delta)
+      continue
     }
-    return delta ?? Math.round(lo / 10) * 10 - lo
+    attempt(-candidate.z)
+    const polys = itemPolys(candidate)
+    for (const o of others) {
+      if (o.hidden || flat(o)) continue
+      const top = onTop(candidate, o) ? topZ(candidate, o) : o.z + o.h
+      const above = top - candidate.z, below = o.z - candidate.z - candidate.h
+      if (Math.min(Math.abs(above), Math.abs(below)) >= best) continue
+      if (itemPolys(o).some(q => polys.some(p => overlaps(p, q)))) { attempt(above); attempt(below) }
+    }
   }
-  return {
-    x: Math.round((item.x + axis(b.x, b.w, b.y, b.y + b.d, true)) * 2) / 2,
-    y: Math.round((item.y + axis(b.y, b.d, b.x, b.x + b.w, false)) * 2) / 2,
-  }
+  return by + Math.round(correction * 2) / 2
 }
 
 const rotFor: Record<Side, number> = { n: 0, e: 90, s: 180, w: 270 }
