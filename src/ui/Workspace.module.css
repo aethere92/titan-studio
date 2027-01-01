@@ -29,3 +29,5 @@
 .tabs[data-paste] { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
 .tabs { flex:none; }
 @media (max-height:680px) and (orientation:portrait) { .tabs { padding:4px 8px 0; } }
+
+.anchor {width:100%;margin:5px 0;padding:8px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}

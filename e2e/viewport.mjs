@@ -35,8 +35,22 @@ async function rotate(page) {
   const card = page.locator('aside')
   const initial = await card.boundingBox()
   for (const angle of [45, 90, 135, 0]) {
-    await card.getByRole('slider', { name: 'Rotire' }).fill(String(angle))
-    if (angle === 45) assert.match(await card.getByRole('status').textContent(), /Intră în perete.*Riflaj/)
+    const slider = card.getByRole('slider', { name: 'Rotire' })
+    if (await slider.isVisible()) await slider.fill(String(angle))
+    else {
+      const field = card.getByRole('textbox', { name: 'Unghi' })
+      await field.fill(String(angle))
+      await field.press('Enter')
+    }
+    if (process.env.SHOTS && angle === 45) await card.screenshot({path:'private/panel'+page.viewportSize().width+'.png'})
+    if (angle === 45) {
+      assert.match(await card.getByRole('status').textContent(), /Intră în perete.*Riflaj/)
+      await card.getByRole('button', {name:'Vezi avertismentele'}).click()
+      const warning = page.getByRole('dialog')
+      assert.match(await warning.innerText(), /Riflaj/)
+      await page.keyboard.press('Escape')
+      await warning.waitFor({state:'hidden'})
+    }
     assert.deepEqual(await card.boundingBox(), initial, 'Inspector moved during rotation')
     await checkBounds(page)
   }
@@ -52,7 +66,7 @@ async function test(browser, mobile) {
       ? route.fulfill({ path: 'private/pages-build/index.html', contentType: 'text/html' })
       : route.abort())
     await page.addInitScript(() => {
-      const items = [{ product: 'speaker', x: 4800, y: 230 }, { product: 'slats', x: 4800, y: 15 }]
+      const items = [{ product: 'sony-xe370', x: 5200, y: 2400, z: 380, rot: 90 }, { product: 'speaker', x: 4800, y: 230 }, { product: 'slats', x: 4800, y: 15 }]
       localStorage.setItem('titan-studio.v2', JSON.stringify({
         seed: 3, variants: [{ id: 'one', name: 'Boxă', design: { items } }],
       }))
@@ -76,14 +90,51 @@ async function test(browser, mobile) {
     }
     await page.getByRole('radio', { name: 'Plan', exact: true }).click()
     await page.waitForFunction(() => document.querySelector('[data-product="speaker"]')?.getBoundingClientRect().width > 5)
+    if (!mobile) {
+      await page.locator('[data-product="sony-xe370"]').click()
+      const sony = page.getByRole('complementary', {name:/CDP-XE370/})
+      assert.equal(await sony.getByRole('textbox', {name:'De la podea'}).inputValue(), '38')
+      assert.equal(await sony.getByRole('textbox', {name:'Înălțime'}).inputValue(), '9,5')
+      const height = (await sony.boundingBox()).height
+      assert.ok(height < 475)
+      console.log('Sony CDP-XE370', height, 'px')
+      if (process.env.SHOTS) await sony.screenshot({path:'private/ins-sony.png'})
+      await sony.getByRole('button', {name:'Deselectează'}).click()
+    }
     await page.locator('[data-product="speaker"]').click()
     await page.locator('aside').waitFor()
-    if (mobile) await page.getByRole('button', { name: 'Detalii' }).click()
+    if (mobile) {
+      const handle = page.getByRole('button', { name: 'Extinde panoul' })
+      const grip = await handle.boundingBox()
+      await page.mouse.move(grip.x + 60, grip.y + 15)
+      await page.mouse.down()
+      await page.mouse.move(grip.x + 60, grip.y - 140, { steps: 6 })
+      await page.mouse.up()
+      await page.getByRole('button', {name:'Restrânge panoul'}).tap()
+      await handle.tap()
+    }
+    if (!mobile) {
+      assert.ok((await page.locator('aside').boundingBox()).height < 500)
+      const angle = page.getByRole('textbox', { name: 'Unghi' })
+      const box = await angle.boundingBox()
+      await page.mouse.move(box.x + 10, box.y + 10)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 105, box.y + 10)
+      await page.mouse.up()
+      assert.equal(await angle.inputValue(), '95')
+      await page.keyboard.press('Control+z')
+      assert.equal(await angle.inputValue(), '0')
+      await page.getByRole('button', {name:'Poziție și distanțe'}).click()
+    }
     await rotate(page)
     if (mobile) {
       await visibleArea(page, 408, 76)
       await checkBounds(page)
       await visibleArea(page, null)
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.waitForFunction(() => window.visualViewport.width === 320)
+      await checkBounds(page)
+      await rotate(page)
       await page.setViewportSize({ width: 874, height: 354 })
       await page.waitForFunction(() => innerWidth > innerHeight)
       await rotate(page)

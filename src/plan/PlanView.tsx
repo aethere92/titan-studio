@@ -376,11 +376,15 @@ const Chains = memo(function Chains({ house, k }: { house: House; k: number }) {
 
 function Selection({ item, house, items, k }: { item: Item; house: House; items: Item[]; k: number }) {
   const bad = issues(item, house, items, item.id).length > 0
-  const b = itemBounds(item), g = gaps(item, house, items, item.id).filter((x) => x.dist > 0)
+  const focus = useStore(v => v.gapFocus)
+  const b = itemBounds(item), g = gaps(item, house, items, item.id).filter(x => x.dist > 0 || (focus?.id === item.id && focus.side === x.side))
+  const active = focus?.id === item.id && g.find(x=>x.side===focus.side)
+  const obstacle = active && active.obstacle
   const hy = -item.d / 2 - 34 * k, turning = useStore((v) => v.dragging)
   return (
     <g>
-      {g.map((x) => <DimLine key={x.side} a={x.from} b={x.to} k={k} text={cm(x.dist)} tone="gap" />)}
+      {obstacle && <rect x={obstacle.x} y={obstacle.y} width={obstacle.w} height={obstacle.d} stroke="var(--warn)" fill="var(--warn)" fillOpacity={0.15} strokeWidth={2*k} pointerEvents="none"/>}
+      {g.map((x) => <DimLine key={x.side} a={x.from} b={x.to} k={k} text={cm(x.dist)} tone={active === x ? 'focus' : 'gap'} />)}
       {item.rot % 90 !== 0 && <rect className={s.aabb} x={b.x} y={b.y} width={b.w} height={b.d} />}
       <g transform={`translate(${item.x} ${item.y}) rotate(${item.rot})`} className={bad ? s.bad : s.sel}>
         <rect x={-item.w / 2} y={-item.d / 2} width={item.w} height={item.d} pointerEvents="none" />

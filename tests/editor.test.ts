@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { productById } from '../src/catalog/products'
-import { align, fitTop, onTop } from '../src/model/editor'
+import { align, alignTo, resize, fitTop, onTop } from '../src/model/editor'
 import { buildHouse, roomById } from '../src/model/house'
-import { autoPlace, issues, newItem } from '../src/model/placement'
+import { autoPlace, gaps, issues, newItem } from '../src/model/placement'
 import type { Item } from '../src/model/types'
 import { circulation, operatingZones } from '../src/model/validation'
 import { emptyDesign } from '../src/state/design'
@@ -139,4 +139,31 @@ it('moves all three mounted screens with the desk when it turns, then detaches o
       .items.slice(1)
       .map(i => i.z),
   ).toEqual([0, 1290, 1290])
+})
+
+it('resizes proportionally until the first size limit is reached', () => {
+  const box = make('speaker', { w: 400, d: 200, h: 1000 })
+  expect(resize(box, 'w', 800, true)).toEqual({ w: 800, d: 400, h: 2000 })
+  expect(resize(box, 'w', 4000, true)).toEqual({ w: 2000, d: 1000, h: 5000 })
+  expect(resize(box, 'd', 1, false)).toEqual({ d: 10 })
+})
+
+it('aligns to a rotated support, room or selected reference', () => {
+  const base = make('speaker', { id: 'base', rot: 90, w: 1000 })
+  const box = make('speaker', { x: 5300, y: 2700, rot: 90, w: 200 })
+  expect(alignTo(box, base, 'x', 'start')).toEqual({ x: box.x, y: base.y - 400 })
+  expect(alignTo(box, living, 'x', 'center').x).toBe(Math.round(living.x + living.w / 2))
+  const result = align([[box], [base]], 'x', 'center', base.id)!
+  expect(result.get(box.id)?.x).toBe(base.x)
+  expect(result.get(base.id)).toEqual(base)
+})
+
+it('identifies the nearest visible obstacle on the measured side', () => {
+  const box = make('speaker', { w: 200 })
+  const near = { ...box, id: 'near', x: box.x + 300 }
+  const far = { ...box, id: 'far', x: box.x + 600 }
+  const east = () => gaps(box, house, [box, far, near], box.id).find(g => g.side === 'e')
+  expect(east()).toMatchObject({ dist: 100, obstacle: { id: near.id } })
+  near.hidden = true
+  expect(east()?.obstacle.id).toBe(far.id)
 })

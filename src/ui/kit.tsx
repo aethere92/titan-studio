@@ -45,7 +45,7 @@ export function Chips<K extends string>({ label, value, options, onChange }: { l
 }
 /**
  * Centimetre field that keeps the millimetre. Commits on Enter or blur, Escape restores.
- * With `onStep`, scrolling over it or the up and down arrows change the value directly.
+ * With `onStep`, scrolling over the focused input or the up and down arrows change the value directly.
  */
 export function CmField({ label, value, onCommit, onStep, disabled, unit = 'cm', hideLabel, min = 0 }: {
   label: string; value: number; onCommit: (mm: number) => void; onStep?: (mm: number) => void; disabled?: boolean; unit?: string; hideLabel?: boolean; min?: number
@@ -69,7 +69,7 @@ export function CmField({ label, value, onCommit, onStep, disabled, unit = 'cm',
   useEffect(() => {
     const el = box.current; if (!el || !onStep || disabled) return
     const wheel = (e: WheelEvent) => {
-      if (e.ctrlKey) return
+      if (e.ctrlKey || !el.matches(':focus-within')) return
       e.preventDefault(); e.stopPropagation()
       const d = e.deltaY || e.deltaX // Shift turns the wheel sideways
       if (wheelKind(e) === 'wheel') return live.current(d < 0 ? 1 : -1, e)
@@ -81,7 +81,7 @@ export function CmField({ label, value, onCommit, onStep, disabled, unit = 'cm',
     <label ref={box} className={cx(s.field, disabled && s.off, onStep && s.steps)}>
       <span className={hideLabel ? s.sr : undefined}>{label}</span>
       <span className={s.input}>
-        <input inputMode="decimal" aria-label={label} value={text ?? show} disabled={disabled} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={commit}
+        <input inputMode="decimal" aria-label={label} value={text ?? show} disabled={disabled} onFocus={(e) => { rest.current = 0; e.target.select() }} onChange={(e) => setText(e.target.value)} onBlur={commit}
           onKeyDown={(e) => { if (onStep && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); step(e.key === 'ArrowUp' ? 1 : -1, e) } if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { skip.current = true; e.currentTarget.blur() } e.stopPropagation() }} />
         <i>{unit}</i>
       </span>

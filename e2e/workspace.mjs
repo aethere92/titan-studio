@@ -34,7 +34,8 @@ async function test(browser, mobile) {
     await p.waitForFunction(() => document.querySelector('svg [data-product=arm]')?.getBoundingClientRect().width > 5)
     if (mobile) {
       await arm.tap()
-      await button('Selectare multiplă').tap()
+      await button('Opțiuni obiect').tap()
+      await p.getByRole('menuitem', { name: 'Selectare multiplă' }).tap()
       await table.tap()
     } else {
       await arm.click()

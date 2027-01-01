@@ -1,7 +1,7 @@
 import { productById, type Kind } from '../catalog/products'
 import { aabb, itemBounds, rectPoly, rotate } from './geometry'
 import type { Placed } from './placement'
-import type { Item, Point } from './types'
+import type { Item, Point, Room } from './types'
 
 const tops = new Set<Kind>(['table', 'desk', 'liftdesk', 'cabinet', 'kitchen', 'block', 'round'])
 const devices = new Set<Kind>([
@@ -80,9 +80,10 @@ export function carry(items: Item[], changes: Map<string, Item>, original = item
 export type Alignment = 'start' | 'center' | 'end' | 'space'
 export const extent = (items: Item[]) => aabb(items.flatMap(i => rectPoly(itemBounds(i))))
 /** Position sets as rigid units. Spacing is measured edge to edge. */
-export function align(units: Item[][], axis: 'x' | 'y', how: Alignment) {
+export function align(units: Item[][], axis: 'x' | 'y', how: Alignment, reference?: string) {
   const size = axis === 'x' ? 'w' : 'd'
-  const all = extent(units.flat()),
+  const anchor = how !== 'space' && reference ? units.find(unit => unit.some(i => i.id === reference)) : undefined
+  const all = extent(anchor ?? units.flat()),
     list = units.map(items => ({ items, box: extent(items) })).sort((a, b) => a.box[axis] - b.box[axis])
   const gap = (all[size] - list.reduce((sum, u) => sum + u.box[size], 0)) / (list.length - 1)
   if (how === 'space' && (gap < 0 || list.length < 3)) return null
@@ -94,4 +95,28 @@ export function align(units: Item[][], axis: 'x' | 'y', how: Alignment) {
     cursor += box[size] + gap
   }
   return changes
+}
+
+export type Dimension = 'w' | 'd' | 'h'
+export function resize(item: Item, axis: Dimension, value: number, linked: boolean) {
+  const limits = { w: 8000, d: 8000, h: 5000 }
+  const min = { w: 10, d: 10, h: 1 }
+  if (!linked) return { [axis]: Math.min(limits[axis], Math.max(min[axis], value)) }
+  const factor = Math.min(
+    ...(['w', 'd', 'h'] as const).map(k => limits[k] / item[k]),
+    Math.max(value / item[axis], ...(['w', 'd', 'h'] as const).map(k => min[k] / item[k])),
+  )
+  return { w: Math.round(item.w * factor), d: Math.round(item.d * factor), h: Math.round(item.h * factor) }
+}
+
+// Work in the support's local axes so a rotated worktop keeps its alignment.
+export function alignTo(item: Item, target: Item | Room, axis: 'x' | 'y', how: Exclude<Alignment, 'space'>) {
+  const angle = 'rot' in target ? target.rot : 0
+  const center = 'rot' in target ? target : { x: target.x + target.w / 2, y: target.y + target.d / 2 }
+  const offset = rotate({ x: item.x - center.x, y: item.y - center.y }, -angle)
+  const size = axis === 'x' ? 'w' : 'd'
+  const box = itemBounds({ ...item, rot: item.rot - angle })
+  offset[axis] = (target[size] - box[size]) * (how === 'center' ? 0 : how === 'start' ? -0.5 : 0.5)
+  const delta = rotate(offset, angle)
+  return { x: Math.round(center.x + delta.x), y: Math.round(center.y + delta.y) }
 }

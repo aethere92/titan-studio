@@ -1,9 +1,9 @@
 import { DropdownMenu as M, Popover as P } from 'radix-ui'
-import { PersonStanding, Scan, Sun, Sunrise, Sunset, Moon, BrickWall, Check, ChevronDown, CircleHelp, DoorClosed, DoorOpen, Footprints, MapPin, MousePointerClick, Orbit, PencilRuler, Plane, Ruler } from 'lucide-react'
+import { Axis3D, PersonStanding, Scan, Sun, Sunrise, Sunset, Moon, BrickWall, Check, ChevronDown, CircleHelp, DoorClosed, DoorOpen, Footprints, MapPin, MousePointerClick, Orbit, PencilRuler, Plane, Ruler } from 'lucide-react'
 import { area, roomAt } from '../model/house'
 import type { RoomId } from '../model/types'
 import { cm, m2 } from '../model/units'
-import { select, showHelp, useHouse, useStore } from '../state/store'
+import { select, showHelp, useHouse, useSelected, useStore } from '../state/store'
 import { standUp, goRoom, setFly } from '../state/teleport'
 import { useWalker } from '../state/walker'
 import { Btn, IconBtn } from './kit'
@@ -14,6 +14,8 @@ import menu from './menu.module.css'
 const wallModes = { auto: 'Pereți: automat', low: 'Pereți: joși', high: 'Pereți: întregi' } as const
 export function StageTools() {
   const view = useStore((v) => v.view), splitWalk = useStore((v) => v.splitWalk), walls = useStore((v) => v.walls)
+  const selected = useSelected()
+  const axes = useStore(v => v.axes), canMove = useStore(v => v.selection.length === 1 && !v.multi && !v.tourFull)
   const marquee = useStore(v => v.marquee), seated = useWalker(w => w.seated)
   const showDims = useStore((v) => v.showDims), measuring = useStore((v) => v.measuring)
   const doors = useStore((v) => v.showDoors), objects = useStore((v) => v.pickObjects), help = useStore((v) => v.help), fly = useStore((v) => v.fly)
@@ -28,6 +30,9 @@ export function StageTools() {
           <IconBtn label="Măsoară între două puncte" aria-pressed={measuring} onClick={() => { select(null); useStore.setState({ measuring: !measuring, marquee: false }) }}><Ruler /></IconBtn>
         </div>
       )}
+      {scene && canMove && selected && !selected.locked && <div className={s.axisTool}>
+        <IconBtn label="Axe 3D" aria-pressed={axes} onClick={() => useStore.setState({ axes: !axes })}><Axis3D /></IconBtn>
+      </div>}
       {scene && (
         <div className={s.scene} data-walking={walking || undefined} data-split={split || undefined}>
           {orbit && !plan && <IconBtn label="Selectează prin dreptunghi" aria-pressed={marquee} onClick={() => useStore.setState({marquee: !marquee, measuring: false})}><Scan /></IconBtn>}

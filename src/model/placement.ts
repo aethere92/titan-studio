@@ -53,16 +53,16 @@ export function issues(item: Placed, house: House, items: Item[], selfId?: strin
   return out
 }
 
-interface Obstacle extends Rect { wall: boolean }
+interface Obstacle extends Rect { wall: boolean; id?: string }
 function obstacles(house: House, items: Item[], item: Placed, selfId?: string): Obstacle[] {
   return [
     ...[...house.walls, ...house.solids].map((r) => ({ x: r.x, y: r.y, w: r.w, d: r.d, wall: true })),
     ...items.filter((o) => !o.hidden && o.id !== selfId && !flat(o) && !flat(item) && o.z < item.z + item.h && item.z < o.z + o.h)
-      .map((o) => ({ ...itemBounds(o), wall: false })),
+      .map((o) => ({ ...itemBounds(o), wall: false, id: o.id })),
   ]
 }
 
-export interface Gap { side: Side; dist: number; from: Point; to: Point; wall: boolean }
+export interface Gap { side: Side; dist: number; from: Point; to: Point; wall: boolean; obstacle: Obstacle }
 /** Clear distance from each side of the item to the nearest wall or object. */
 export function gaps(item: Placed, house: House, items: Item[], selfId?: string): Gap[] {
   const b = itemBounds(item), obs = obstacles(house, items, item, selfId), out: Gap[] = []
@@ -82,7 +82,7 @@ export function gaps(item: Placed, house: House, items: Item[], selfId?: string)
       : (Math.max(b.x, o.x) + Math.min(b.x + b.w, o.x + o.w)) / 2
     const from = side === 'w' ? { x: b.x, y: mid } : side === 'e' ? { x: b.x + b.w, y: mid } : side === 'n' ? { x: mid, y: b.y } : { x: mid, y: b.y + b.d }
     const to = side === 'w' ? { x: b.x - dist, y: mid } : side === 'e' ? { x: b.x + b.w + dist, y: mid } : side === 'n' ? { x: mid, y: b.y - dist } : { x: mid, y: b.y + b.d + dist }
-    out.push({ side, dist: Math.round(dist), from, to, wall: o.wall })
+    out.push({ side, dist: Math.round(dist), from, to, wall: o.wall, obstacle: o })
   }
   return out
 }

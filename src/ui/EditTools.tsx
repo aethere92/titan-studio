@@ -5,32 +5,29 @@ import {
   AlignEndVertical,
   AlignStartHorizontal,
   AlignStartVertical,
-  Axis3D,
   Columns3,
   Copy,
-  Eye,
-  EyeOff,
   Group,
   Rows3,
   Ungroup,
 } from 'lucide-react'
 import type { Item } from '../model/types'
-import { arrange, copySelection, groupSelection, toggleHidden, unitsFor, useStore } from '../state/store'
-import { canSit, viewpoint } from '../state/teleport'
+import { useState } from 'react'
+import { productById } from '../catalog/products'
+import { arrange, copySelection, groupSelection, unitsFor } from '../state/store'
 import { Btn, IconBtn } from './kit'
 import s from './Workspace.module.css'
 
 export function EditTools({ items }: { items: Item[] }) {
-  const axes = useStore(v => v.axes),
-    scene = useStore(v => v.view !== 'plan')
-  const count = unitsFor(items).length,
-    one = items.length === 1,
-    first = items[0]
+  const [reference, setReference] = useState('')
+  const units = unitsFor(items),
+    count = units.length
+  const anchor = units.some(u => u[0].id === reference) ? reference : ''
   const locked = items.some(i => i.locked)
   return (
     <>
       <div className={s.pair}>
-        {!one && count > 1 && (
+        {count > 1 && (
           <Btn tone="soft" onClick={() => groupSelection(true)}>
             <Group />
             Grupează
@@ -46,24 +43,6 @@ export function EditTools({ items }: { items: Item[] }) {
           <Copy />
           Copiază
         </Btn>
-        {one && (
-          <Btn tone="soft" onClick={() => toggleHidden(first)}>
-            <EyeOff />
-            Ascunde
-          </Btn>
-        )}
-        {one && scene && (
-          <Btn tone="soft" aria-pressed={axes} disabled={locked} onClick={() => useStore.setState({ axes: !axes })}>
-            <Axis3D />
-            Axe 3D
-          </Btn>
-        )}
-        {one && canSit(first) && (
-          <Btn tone="soft" onClick={() => viewpoint(first)}>
-            <Eye />
-            Privește
-          </Btn>
-        )}
       </div>
       {!locked &&
         (count === 1 ? (
@@ -79,7 +58,18 @@ export function EditTools({ items }: { items: Item[] }) {
           </div>
         ) : (
           <div>
-            <h3>Aliniază pe plan</h3>
+            <label>
+              Aliniază față de
+              <select className={s.anchor} value={anchor} onChange={e => setReference(e.target.value)}>
+                <option value="">Întreaga selecție</option>
+                {units.map(([i, ...rest], index) => (
+                  <option key={i.id} value={i.id}>
+                    {index + 1}. {productById(i.product)?.name}
+                    {rest.length ? ' + ' + rest.length : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
             {(['x', 'y'] as const).map((axis, n) => (
               <div key={axis} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <strong>{axis.toUpperCase()}</strong>
@@ -93,7 +83,12 @@ export function EditTools({ items }: { items: Item[] }) {
                     ['Sus', 'Centrează pe Y', 'Jos', 'Spațiere egală pe Y'],
                   ][n][k]
                   return (
-                    <IconBtn key={how} label={label} disabled={how === 'space' && count < 3} onClick={() => arrange(axis, how)}>
+                    <IconBtn
+                      key={how}
+                      label={label}
+                      disabled={how === 'space' && count < 3}
+                      onClick={() => arrange(axis, how, anchor)}
+                    >
                       <Icon />
                     </IconBtn>
                   )

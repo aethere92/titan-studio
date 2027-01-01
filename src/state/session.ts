@@ -68,7 +68,7 @@ function restore() {
     help: saved.help ?? s.help,
     minutes: Number.isInteger(saved.minutes) && saved.minutes >= 0 && saved.minutes < 1440 ? saved.minutes : 600,
     view, room: validRoom(saved.room), panel, walls, showDoors, splitWalk, pickObjects, fly,
-    paintRoom: validRoom(saved.paintRoom), surface, showDims, measuring, details,
+    paintRoom: validRoom(saved.paintRoom), surface, showDims, measuring, details: details === 2 || details === 1 ? details : null,
   })
   // Local designs get fresh object IDs on import. Rebind history and selection
   // only if another tab hasn't changed the apartment since this snapshot.

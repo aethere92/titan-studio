@@ -42,11 +42,18 @@ await step('mutare în 2D cu lipire de perete', async () => {
   const it = (await saved(p)).design.items.find((i) => i.product === 'media-hung'); assert.equal(it.x, 3220); assert.ok(it.y < 4020)
 })
 await step('distanță exactă, la milimetru', async () => {
+  await p.getByRole('button', {name:'Poziție și distanțe'}).click()
   await field(p, 'Sus').fill('80,7'); await p.keyboard.press('Enter'); await p.waitForTimeout(500)
   assert.equal(await field(p, 'Sus').inputValue(), '80,7')
 })
-await step('derularea peste un câmp schimbă valoarea; un singur undo', async () => {
-  const box = await field(p, 'Sus').boundingBox(); await p.mouse.move(box.x + 10, box.y + 8)
+await step('derularea schimbă doar câmpul activ; un singur undo', async () => {
+  const gap = field(p, 'Sus')
+  await gap.hover()
+  await p.mouse.wheel(0, -120)
+  await p.waitForTimeout(300)
+  assert.equal(await gap.inputValue(), '80,7')
+  await gap.focus()
+  const box = await gap.boundingBox(); await p.mouse.move(box.x + 10, box.y + 8)
   for (let i = 0; i < 3; i++) await p.mouse.wheel(0, -120); await p.waitForTimeout(300); assert.equal(await field(p, 'Sus').inputValue(), '83'); await p.waitForTimeout(500)
   await p.keyboard.down('Alt'); await p.mouse.wheel(0, -120); await p.keyboard.up('Alt'); await p.waitForTimeout(700); assert.equal(await field(p, 'Sus').inputValue(), '83,1')
   for (const v of ['83', '80,7']) { await p.getByRole('button', { name: /Anulează/ }).click(); await p.waitForTimeout(300); assert.equal(await field(p, 'Sus').inputValue(), v) }
@@ -71,7 +78,7 @@ await step('panoul obiectului nu are derulare orizontală', async () => {
 })
 await step('rotire din cursor și din mânerul de pe plan', async () => {
   const id = (await saved(p)).design.items.findIndex((i) => i.product === 'media-hung'), rot = async () => { await p.waitForTimeout(800); return (await saved(p)).design.items[id].rot }
-  await p.getByRole('slider', { name: 'Rotire' }).fill('35'); assert.equal(await rot(), 35)
+  await field(p,'Unghi').fill('35'); await p.keyboard.press('Enter'); assert.equal(await rot(), 35)
   const [hx, hy] = await centre(p.locator('[data-rotate]')), [cx, cy] = await centre(p.locator('[data-product="media-hung"]'))
   await p.mouse.move(hx, hy); await p.mouse.down(); await p.mouse.move(cx + 80, cy + 30, { steps: 5 }); await p.mouse.up(); assert.equal((await rot()) % 5, 0)
   for (let i = 0; i < 2; i++) { await p.getByRole('button', { name: /Anulează/ }).first().click(); await p.waitForTimeout(100) } assert.equal(await rot(), 90)
@@ -236,9 +243,10 @@ await step('mobil: avertismentele nu schimbă înălțimea sertarului sau imagin
   for (const v of ['Plan', '3D', 'Tur']) {
     await view(m, v); await m.waitForTimeout(700)
     const size = () => m.evaluate(() => [...document.querySelectorAll('[data-drawer], section canvas, section > div > svg')].map((e) => e.offsetHeight ?? e.clientHeight).join()), a = await size(), card = m.getByRole('complementary', { name: /Obiect selectat/ }), text = () => card.getByRole('status').innerText()
-    assert.ok(!/perete|suprapune/.test(await text())); await card.getByRole('button', { name: /Detalii/ }).click(); await m.waitForTimeout(400); const x = field(m, 'De la podea'), was = await x.inputValue(), open = await size()
+    assert.ok(!/perete|suprapune/.test(await text())); await card.getByRole('button', { name: 'Extinde panoul' }).click(); await m.waitForTimeout(400); const x = field(m, 'De la podea'), was = await x.inputValue(), open = await size()
     await x.fill('300'); await m.keyboard.press('Enter'); await m.waitForTimeout(400); assert.ok(/tavan/.test(await text()), await text()); assert.equal(await size(), open)
-    await card.getByRole('button', { name: /Detalii/ }).click(); await m.waitForTimeout(200); assert.equal(await size(), a); await m.getByRole('button', { name: /Anulează/ }).click(); await m.waitForTimeout(300); assert.equal(await size(), a); assert.ok(was)
+    await card.getByRole('button', { name: 'Arată toate proprietățile' }).click()
+    await card.getByRole('button', { name: 'Restrânge panoul' }).click(); await m.waitForTimeout(200); assert.equal(await size(), a); await m.getByRole('button', { name: /Anulează/ }).click(); await m.waitForTimeout(300); assert.equal(await size(), a); assert.ok(was)
   }
 })
 await b.close(); assert.deepEqual(errors, []); console.log('Totul funcționează, fără erori în consolă.')

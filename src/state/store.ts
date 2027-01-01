@@ -38,7 +38,8 @@ interface State {
   selection: string[]
   multi: boolean
   replacing: boolean
-  details: boolean | null
+  details: 0 | 1 | 2 | null
+  gapFocus?: { id: string; side: Side }
   room: RoomId | null
   view: View
   tourFull: boolean
@@ -253,7 +254,7 @@ export function unitsFor(items: Item[]) {
   }
   return [...sets.values()]
 }
-export function arrange(axis: 'x' | 'y', how: Alignment) {
+export function arrange(axis: 'x' | 'y', how: Alignment, reference?: string) {
   end()
   const ids = expand(get().selection, design().items, true)
   const items = design().items.filter(i => ids.includes(i.id))
@@ -266,7 +267,7 @@ export function arrange(axis: 'x' | 'y', how: Alignment) {
     const delta = room[axis] + (room[size] - b[size]) / 2 - b[axis]
     return translate(get().selection, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0)
   }
-  const changes = align(units, axis, how)
+  const changes = align(units, axis, how, reference)
   if (changes) transform(changes)
   else toast('Lasă loc între cele două piese de la capete.')
 }
@@ -319,7 +320,7 @@ export function addItem(p: Placed): string | null {
 }
 export function patchItem(id: string, patch: Partial<Item>) {
   if (design().items.find(i => i.id === id)?.locked && Object.keys(patch).some(k => ['x', 'y', 'z', 'rot', 'w', 'd', 'h'].includes(k))) {
-    toast('Deblochează poziția din Detalii.'); return
+    toast('Deblochează poziția din panoul obiectului.'); return
   }
   const current = design().items.find(i => i.id === id)
   if (!current) return
@@ -361,7 +362,7 @@ export const rotateItem = (id: string, by: number) => {
 /** Turns an item to an angle that comes from a drag. */
 export const turnItem = (id: string, deg: number, fine: boolean) => patchItem(id, { rot: snapAngle(deg, fine) })
 export function removeItem(id: string) {
-  if (design().items.find(i => i.id === id)?.locked) return toast('Deblochează poziția din Detalii.')
+  if (design().items.find(i => i.id === id)?.locked) return toast('Deblochează poziția din panoul obiectului.')
   if (!editable()) return
   change((d) => ({ ...d, items: d.items.filter((i) => i.id !== id) }))
   if (get().selection.includes(id)) set(validSelection(design()))

@@ -83,7 +83,7 @@ Pentru testare locală rulează `npm run build:pages`, apoi `npm run test:pages`
 În **Amenajări**, alege camera. „Amenajare nouă” pornește de la camera activă, de la o cameră goală sau de la camera unei alte configurații. Obiectele și finisajele se salvează în amenajarea activă a camerei. Baia include degajamentul. Poziția centrului piesei stabilește camera de care aparține.
 
 - **Inspirație** deschide o previzualizare temporară. „Revino” sau Esc o închide. „Salvează ca nouă” păstrează o copie editabilă.
-- În **Detalii**, bifează „Dețin piesa” pentru a putea păstra obiectul la previzualizare. „Blochează poziția” împiedică mutarea, rotirea, redimensionarea și ștergerea. Șabloanele păstrează piesele blocate.
+- În **Opțiuni obiect** (⋯), bifează „Dețin piesa” pentru a putea păstra obiectul la previzualizare. „Blochează poziția” împiedică mutarea, rotirea, redimensionarea și ștergerea. Șabloanele păstrează piesele blocate.
 - Meniul fiecărei amenajări permite duplicarea, redenumirea, marcarea ca favorită, partajarea, ștergerea și accesul la istoric. Se păstrează până la 12 versiuni automate anterioare pe amenajare, grupate la intervale de un minut. Punctele de revenire denumite se păstrează separat.
 - „Trimite camera” include doar obiectele și finisajele camerei selectate, împreună cu planul. „Trimite” și „Descarcă fișier” includ configurația activă a întregului apartament. Istoricul și amenajările inactive rămân în browser. Linkurile locale sunt necriptate.
 
@@ -101,7 +101,7 @@ Pentru verificarea în Edge și WebKit touch, rulează `npm run build:pages` și
 
 ## Editare și vizualizare
 
-- **Selectare multiplă** apare după selectarea unei piese. Atinge piesele pe care vrei să le adaugi sau să le scoți din selecție. Pe calculator poți folosi și Shift + clic. În Tur activează mai întâi „Selectează obiecte cu click”. Trage orice piesă selectată sau folosește săgețile pentru a deplasa grupul. O piesă blocată împiedică mutarea întregului grup.
+- **Opțiuni obiect → Selectare multiplă** apare după selectarea unei piese. Atinge piesele pe care vrei să le adaugi sau să le scoți din selecție. Pe calculator poți folosi și Shift + clic. În Tur activează mai întâi „Selectează obiecte cu click”. Trage orice piesă selectată sau folosește săgețile pentru a deplasa grupul. O piesă blocată împiedică mutarea întregului grup.
 - **Înlocuiește** deschide catalogul pentru o singură piesă. Se păstrează centrul, distanța de la podea și unghiul. Noua piesă vine cu dimensiunile și aspectul ei. Verifică eventualele suprapuneri în inspector.
 - **Ora zilei** se schimbă în 3D, Tur și Split, din butonul cu soare sau lună. Lumina este simulată, fără calibrare după orientarea geografică și dată.
 - **Finisaje** oferă 18 opțiuni pentru gresie și 27 pentru faianță. Dimensiunile de pe mostre sunt lățimea și înălțimea sau adâncimea plăcii. Planul desenează rosturile pardoselii la scară. Texturile sunt ilustrative.
@@ -110,19 +110,23 @@ Pentru verificarea în Edge și WebKit touch, rulează `npm run build:pages` și
 
 ## Editare și verificarea spațiului
 
+- Pe telefon, atinge sau glisează bara de sus a panoului pentru a schimba înălțimea. Triunghiul deschide lista de avertismente. Secțiunile deschise se păstrează în browser.
+- În **Transformare**, trage orizontal de unghi cu mouse-ul sau introdu o valoare. Rotița ajustează doar câmpul activ. Pentru modelele GLB importate, dimensiunile sunt legate implicit. Folosește butonul cu lanț pentru reglaje independente.
+- În **Poziție și distanțe**, selectează o valoare pentru a evidenția obstacolul în plan sau în 3D. Direcțiile urmează planul. În **Aliniere**, alege suportul sau camera ca reper. Pentru mai multe piese poți alege una dintre ele ca reper.
+
 - În **Obiecte → În proiect** poți căuta piesele pe camere, bloca poziția sau ascunde o piesă. O piesă ascunsă rămâne salvată și partajată, dar nu ocupă loc în simulare.
 - În Plan și 3D folosește **Selectează prin dreptunghi** pentru piesele încadrate complet. În plan merge și Shift + tragere dintr-un loc liber. **Grupează** (Ctrl/Cmd+G) leagă selecția. **Degrupează** (Ctrl/Cmd+Shift+G) o desface. Alinierea folosește axele planului și marginile exterioare ale grupurilor. Spațierea egală păstrează capetele fixe.
 - **Duplică** adaugă imediat o copie. **Copiază** (Ctrl/Cmd+C) păstrează selecția în fila curentă cât timp schimbi amenajarea. Folosește **Obiecte → Lipește** sau Ctrl/Cmd+V pentru inserare.
-- Trage aparatele pe un blat compatibil. Piesele sprijinite pe el îl urmează când îl muți, rotești sau îi schimbi înălțimea. Alt suspendă fixarea automată. În **Detalii → Axe 3D** trage de X, Y sau Z pentru pași de 1 cm, ori cu Alt pentru 1 mm.
+- Trage aparatele pe un blat compatibil. Piesele sprijinite pe el îl urmează când îl muți, rotești sau îi schimbi înălțimea. Alt suspendă fixarea automată. Activează **Axe 3D** în scenă și trage de X, Y sau Z pentru pași de 1 cm, ori cu Alt pentru 1 mm.
 - **Verifică → Utilizare** arată curse estimate. Deschiderile ușilor sunt simulate până la 90°. Pentru birou se presupune o înălțime finală de 125 cm. Volumele folosesc amprente simplificate și pot semnala inclusiv interferențe între două piese folosite simultan.
 - **Verifică → Circulație** estimează pe o grilă de 5 cm unde poate ajunge din hol un disc cu diametrul de 50 cm. Verde indică minimum 80 cm disponibili local. Rezultatul se recalculează la finalul tragerii. Aceste praguri sunt orientative.
-- **Privește** intră în Tur la nivelul ochilor. În **Verifică** poți regla înălțimea pentru statul în picioare. Folosește **Ridică-te** sau începe să mergi pentru a ieși din poziția așezată.
+- **Opțiuni obiect → Privește** intră în Tur la nivelul ochilor. În **Verifică** poți regla înălțimea pentru statul în picioare. Folosește **Ridică-te** sau începe să mergi pentru a ieși din poziția așezată.
 
 După `npm run build:pages`, `npm run test:editor` verifică fluxurile editorului în Edge și WebKit tactil.
 
 ## Repere pentru obiectele din catalog
 
-Modele 3D orientative, cu dimensiuni editabile în Detalii. Valorile sunt în cm, în ordinea lățime × adâncime × înălțime. Verifică modelul exact, cablurile, accesul și spațiul de funcționare înainte de a comanda mobilier.
+Modele 3D orientative, cu dimensiuni editabile în Transformare. Valorile sunt în cm, în ordinea lățime × adâncime × înălțime. Verifică modelul exact, cablurile, accesul și spațiul de funcționare înainte de a comanda mobilier.
 
 | Reper | Dimensiuni în scenă | Observații |
 | --- | --- | --- |

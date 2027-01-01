@@ -1,3 +1,4 @@
+import { touch } from './frame'
 import { MoveAxes } from './MoveAxes'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
@@ -41,6 +42,7 @@ export const Item3D = memo(function Item3D({ item, walking, onGrab }: { item: It
 })
 
 const lineOk = new T.LineBasicMaterial({ color: '#6a45c9', depthTest: false, transparent: true }), lineBad = new T.LineBasicMaterial({ color: '#c0362c', depthTest: false, transparent: true })
+const lineFocus = new T.LineBasicMaterial({ color: '#e39118', depthTest: false, transparent: true })
 const edges = new T.EdgesGeometry(box)
 const circle = new T.BufferGeometry().setFromPoints(Array.from({ length: 73 }, (_, i) => new T.Vector3(Math.cos((i * Math.PI) / 36), 0, Math.sin((i * Math.PI) / 36))))
 const ring = new T.Line(circle, lineOk); ring.renderOrder = 5
@@ -56,16 +58,20 @@ export function Selection3D({ item, ground }: { item: Item; ground: (x: number, 
   const axes = useStore(v => v.axes)
   const house = useHouse(), items = useDesign().items
   const bad = issues(item, house, items, item.id).length > 0
-  const list = useMemo(() => axes ? [] : gaps(item, house, items, item.id).filter((g) => g.dist > 0), [axes, item, house, items])
+  const focus = useStore(v => v.gapFocus)
+  const side = focus?.id === item.id ? focus.side : undefined
+  useEffect(touch, [side])
+  const list = useMemo(() => axes && !side ? [] : gaps(item, house, items, item.id).filter(g => side ? g.side === side : g.dist > 0), [axes, side, item, house, items])
+  const obstacle = side && list[0]?.obstacle
   const y = item.z / 1000 + 0.03, radius = Math.max(0.35, Math.hypot(item.w, item.d) / 2000 + 0.12)
   const geo = useMemo(() => new T.BufferGeometry().setFromPoints(list.flatMap((g) => [new T.Vector3(g.from.x / 1000, y, g.from.y / 1000), new T.Vector3(g.to.x / 1000, y, g.to.y / 1000)])), [list, y])
   useEffect(() => () => geo.dispose(), [geo])
   const nodes = useRef<HTMLSpanElement[]>([]), knob = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const host = overlay.host; if (!host) return
-    nodes.current = list.map((g) => { const el = document.createElement('span'); el.textContent = cm(g.dist); host.append(el); return el })
+    nodes.current = list.map((g) => { const el = document.createElement('span'); if (side) el.style.background = 'var(--warn)'; el.textContent = cm(g.dist); host.append(el); return el })
     return () => { nodes.current.forEach((n) => n.remove()); nodes.current = [] }
-  }, [list])
+  }, [list, side])
   const live = useRef(item); live.current = item
   // The turning knob is an ordinary button over the picture: always reachable, large enough for a finger.
   useEffect(() => {
@@ -94,7 +100,10 @@ export function Selection3D({ item, ground }: { item: Item; ground: (x: number, 
     <>
       {axes && !item.locked && <MoveAxes item={item} />}
       <Outline item={item} bad={bad} />
-      <lineSegments geometry={geo} material={lineOk} renderOrder={5} />
+      <lineSegments geometry={geo} material={side ? lineFocus : lineOk} renderOrder={5} />
+      {obstacle && <lineSegments geometry={edges} material={lineFocus} renderOrder={5} raycast={none}
+        position={[(obstacle.x + obstacle.w/2)/1000, y, (obstacle.y + obstacle.d/2)/1000]}
+        scale={[obstacle.w/1000, 0.012, obstacle.d/1000]}/>}
       <primitive object={ring} position={[item.x / 1000, y, item.y / 1000]} scale={radius} />
     </>
   )
