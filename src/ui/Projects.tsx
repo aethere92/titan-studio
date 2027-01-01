@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Pencil,
+  Trash2,
+  RotateCcw,
   ArrowUpRight,
   Check,
   ChevronDown,
@@ -15,7 +18,7 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { api, message, type Project } from '../cloud/api'
-import { backup, draft } from '../cloud/backup'
+import { backup, draft, draftKey } from '../cloud/backup'
 import { deserialize } from '../cloud/document'
 import { connect, createProject, isNetworkError, showEditor, useWorkspace } from '../cloud/sync'
 import { emptyDesign } from '../state/design'
@@ -31,10 +34,17 @@ const tabs = [
   { id: 'mine', label: 'Proiectele mele', icon: Folder },
   { id: 'shared', label: 'Partajate cu mine', icon: UsersRound },
   { id: 'templates', label: 'Șabloane', icon: LayoutTemplate },
+  { id: 'trash', label: 'Coș', icon: Trash2 },
   { id: 'local', label: 'Pe dispozitiv', icon: HardDrive },
 ] as const
 type Tab = (typeof tabs)[number]['id']
-const dateFormat = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const dateFormat = new Intl.DateTimeFormat('ro-RO', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
 const templates = () => [
   apartment('empty', 'Apartament gol', emptyDesign()),
   apartment('sketch', 'Ca pe schiță', sketchDesign()),
@@ -60,7 +70,7 @@ async function listing(user: string): Promise<Listing> {
   const cached = new Map<string, Variant>()
   for (const b of saved) {
     const project = projects.find(p => p.id === b.project.id)
-    if (!project) {
+    if (!project || project.deleted_at) {
       void backup.remove(user, b.project.id).catch(() => {})
       continue
     }
@@ -90,6 +100,7 @@ export function Projects() {
   const local = useStore(s => s.variants)
   const presets = useMemo(templates, [])
   const [tab, setTab] = useState<Tab>('mine')
+  const [action, manage] = useState<{ project: Project; kind: 'rename' | 'trash' | 'restore' | 'purge' }>()
   const [account, setAccount] = useState(false)
   const [source, setSource] = useState<Variant>()
   const [data, setData] = useState<Listing>()
@@ -122,10 +133,11 @@ export function Projects() {
       window.removeEventListener('focus', refresh)
     }
   }, [user.id, reload])
-  const mine = data?.projects.filter(p => p.owner_id === user.id) ?? []
-  const shared = data?.projects.filter(p => p.owner_id !== user.id) ?? []
-  const counts = { mine: mine.length, shared: shared.length, templates: presets.length, local: local.length }
-  const projects = tab === 'mine' ? mine : shared
+  const mine = data?.projects.filter(p => !p.deleted_at && p.owner_id === user.id) ?? []
+  const shared = data?.projects.filter(p => !p.deleted_at && p.owner_id !== user.id) ?? []
+  const trash = data?.projects.filter(p => p.deleted_at && p.owner_id === user.id) ?? []
+  const counts = { trash: trash.length, mine: mine.length, shared: shared.length, templates: presets.length, local: local.length }
+  const projects = tab === 'mine' ? mine : tab === 'trash' ? trash : shared
   async function open(project: Project) {
     setBusy(true)
     setError('')
@@ -195,6 +207,15 @@ export function Projects() {
             </button>
           ))}
         </nav>
+        {tab === 'mine' && (
+          <p className={s.note}>
+            Un proiect cuprinde tot apartamentul. În editor, deschide „Amenajări” pentru a încerca mai multe variante ale aceleiași
+            camere.
+          </p>
+        )}
+        {tab === 'trash' && (
+          <p className={s.note}>Doar tu vezi aceste proiecte. Restaurarea redă accesul colaboratorilor și păstrează istoricul.</p>
+        )}
         {error && (
           <p role="alert" className={s.alert}>
             {error}
@@ -251,26 +272,72 @@ export function Projects() {
             ) : projects.length ? (
               <div className={s.grid}>
                 {projects.map(p => (
-                  <button key={p.id} className={s.card} disabled={busy} onClick={() => void open(p)}>
-                    <ProjectPreview design={data?.cached.get(p.id)?.design} project={p} />
-                    <span className={s.caption}>
-                      <span>
-                        <strong>{p.name}</strong>
-                        <small>
-                          {data?.pending.has(p.id)
-                            ? 'Editări nesincronizate'
-                            : dateFormat.format(new Date(p.updated_at)) + ' · v' + p.revision}
-                        </small>
-                      </span>
-                      {tab === 'mine' ? <Cloud /> : <UsersRound />}
-                    </span>
-                  </button>
+                  <article key={p.id} className={s.card}>
+                    {p.deleted_at ? (
+                      <div className={s.caption}>
+                        <span>
+                          <strong>{p.name}</strong>
+                          <small>Mutat în coș pe {dateFormat.format(new Date(p.deleted_at))}</small>
+                        </span>
+                      </div>
+                    ) : (
+                      <button className={s.open} disabled={busy} onClick={() => void open(p)}>
+                        <ProjectPreview design={data?.cached.get(p.id)?.design} project={p} />
+                        <span className={s.caption}>
+                          <span>
+                            <strong>{p.name}</strong>
+                            <small>
+                              {data?.pending.has(p.id)
+                                ? 'Editări nesincronizate'
+                                : dateFormat.format(new Date(p.updated_at)) + ' · v' + p.revision}
+                            </small>
+                          </span>
+                          {tab === 'mine' ? <Cloud /> : <UsersRound />}
+                        </span>
+                      </button>
+                    )}
+                    <div className={s.actions}>
+                      {p.deleted_at ? (
+                        <>
+                          <Btn disabled={busy || data?.offline} onClick={() => manage({ project: p, kind: 'restore' })}>
+                            <RotateCcw />
+                            Restaurează
+                          </Btn>
+                          <Btn tone="danger" disabled={busy || data?.offline} onClick={() => manage({ project: p, kind: 'purge' })}>
+                            <Trash2 />
+                            Șterge definitiv
+                          </Btn>
+                        </>
+                      ) : (
+                        <>
+                          <Btn
+                            disabled={busy || data?.offline || data?.pending.has(p.id)}
+                            onClick={() => manage({ project: p, kind: 'rename' })}
+                          >
+                            <Pencil />
+                            Redenumește
+                          </Btn>
+                          {p.owner_id === user.id && (
+                            <Btn
+                              disabled={busy || data?.offline || data?.pending.has(p.id)}
+                              onClick={() => manage({ project: p, kind: 'trash' })}
+                            >
+                              <Trash2 />
+                              În coș
+                            </Btn>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </article>
                 ))}
               </div>
             ) : (
               !error && (
                 <div className={s.empty}>
-                  {tab === 'mine' ? (
+                  {tab === 'trash' ? (
+                    <h2>{data?.offline ? 'Coșul este disponibil online' : 'Coșul este gol'}</h2>
+                  ) : tab === 'mine' ? (
                     <>
                       <h2>{data?.offline ? 'Niciun proiect disponibil offline' : 'De unde vrei să începi?'}</h2>
                       <p>
@@ -292,6 +359,16 @@ export function Projects() {
           </>
         )}
       </section>
+      {action && (
+        <ManageProject
+          {...action}
+          user={user.id}
+          close={() => {
+            manage(undefined)
+            refresh()
+          }}
+        />
+      )}
       {account && <CloudDialog close={() => setAccount(false)} />}
       {source && (
         <NewProject
@@ -305,7 +382,17 @@ export function Projects() {
   )
 }
 
-function NewProject({ source, options, offline, close }: { source: Variant; options: Variant[]; offline: boolean; close: () => void }) {
+function NewProject({
+  source,
+  options,
+  offline,
+  close,
+}: {
+  source: Variant
+  options: Variant[]
+  offline: boolean
+  close: () => void
+}) {
   const [chosen, select] = useState(source)
   const [name, setName] = useState(options.length ? '' : source.name)
   const [local, setLocal] = useState(offline && options.length > 0)
@@ -389,6 +476,87 @@ function NewProject({ source, options, offline, close }: { source: Variant; opti
         <Btn tone="primary" type="submit" disabled={!name.trim() || busy || (importing && offline)}>
           {localOnly ? <HardDrive /> : <Cloud />}
           {busy ? 'Se salvează…' : localOnly ? 'Creează local' : importing ? 'Copiază în cloud' : 'Creează proiectul'}
+        </Btn>
+      </form>
+    </Dialog>
+  )
+}
+
+const titles = { rename: 'Redenumește proiectul', trash: 'Mută în coș', restore: 'Restaurează proiectul', purge: 'Șterge definitiv' }
+function ManageProject({
+  project,
+  kind,
+  user,
+  close,
+}: {
+  project: Project
+  kind: keyof typeof titles
+  user: string
+  close: () => void
+}) {
+  const [name, setName] = useState(project.name)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit() {
+    if (busy) return
+    setBusy(true)
+    try {
+      if (kind === 'rename') await api.save(project.id, project.revision, { name: name.trim() })
+      else await api.trash(project, kind)
+      if (kind === 'purge') {
+        await backup.remove(user, project.id).catch(() => {})
+        try {
+          localStorage.removeItem(draftKey(user, project.id))
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      close()
+    } catch (e) {
+      setError(message(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open title={titles[kind]} onClose={() => !busy && close()}>
+      <form
+        className={s.create}
+        onSubmit={e => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        {kind === 'rename' ? (
+          <label>
+            Nume proiect
+            <input autoFocus required maxLength={60} value={name} onChange={e => setName(e.target.value)} />
+            Numele se schimbă pentru toți colaboratorii.
+          </label>
+        ) : (
+          <p className={s.warning}>
+            <strong>{project.name}</strong>
+            <br />
+            {kind === 'trash'
+              ? 'Nimeni nu va putea deschide proiectul până când îl restaurezi din coș.'
+              : kind === 'restore'
+                ? 'Proiectul va reveni în lista ta, cu toate versiunile păstrate și accesul colaboratorilor.'
+                : 'Proiectul și istoricul vor fi șterse definitiv din cloud pentru toată lumea. Nu poți anula această acțiune. Copiile locale separate rămân pe dispozitive.'}
+          </p>
+        )}
+        {error && (
+          <p className={s.alert} role="alert">
+            {error}
+          </p>
+        )}
+        <Btn disabled={busy} onClick={close}>
+          Anulează
+        </Btn>
+        <Btn
+          type="submit"
+          tone={kind === 'purge' || kind === 'trash' ? 'danger' : 'primary'}
+          disabled={busy || (kind === 'rename' && (!name.trim() || name.trim() === project.name))}
+        >
+          {kind === 'rename' ? 'Salvează numele' : titles[kind]}
         </Btn>
       </form>
     </Dialog>

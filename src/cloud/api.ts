@@ -21,6 +21,7 @@ export interface Project {
   name: string
   revision: number
   owner_id: string
+  deleted_at?: string | null
   updated_at: string
 }
 export interface Member {
@@ -60,12 +61,16 @@ export const api = {
     const result = await rpc<Project | Project[]>('save', { pid, expected, patch })
     return Array.isArray(result) ? result[0] : result
   },
+  trash: (p: Project, action: 'trash' | 'restore' | 'purge') =>
+    rpc<void>('trash', { pid: p.id, expected: p.revision, action, trashed_at: p.deleted_at ?? null }),
   history: (pid: string) => rpc<Event[]>('history', { pid }),
   members: (pid: string, add_email?: string, remove_user?: string) => rpc<Member[]>('members', { pid, add_email, remove_user }),
 }
 
 export function message(e: unknown) {
   const msg = e && typeof e === 'object' && 'message' in e ? String(e.message) : ''
+  if (msg.includes('stale_revision')) return 'Proiectul s-a schimbat. Actualizează lista și încearcă din nou.'
+  if (msg.includes('unknown_revision')) return 'Versiunea nu mai este disponibilă. Redeschide istoricul.'
   if (msg.includes('unknown_account')) return 'Contul trebuie să existe și să aibă e-mailul confirmat.'
   if (msg.includes('Invalid login') || msg.includes('Email not confirmed')) return 'Verifică adresa, parola și confirmarea contului.'
   if (msg.includes('too_large') || msg.includes('invalid_patch')) return 'Configurația este prea mare pentru sincronizare.'

@@ -10,7 +10,8 @@ import {
   UsersRound,
   UserMinus,
   ArrowLeft,
-  Download,
+  Copy,
+  Eye,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, client, message, type Member, type Event } from '../cloud/api'
@@ -18,6 +19,7 @@ import { disconnect, keepMine, retrySync, useSync, useWorkspace, showDashboard }
 import { deserialize } from '../cloud/document'
 import { toast, useApartment, useStore } from '../state/store'
 import { Btn, Dialog, IconBtn } from './kit'
+import { ProjectPreview } from './ProjectPreview'
 import s from './Cloud.module.css'
 import top from './TopBar.module.css'
 
@@ -47,6 +49,12 @@ export function CloudDialog({ close }: { close: () => void }) {
   const [page, go] = useState<'home' | 'password' | 'history' | 'members'>('home')
   const [members, setMembers] = useState<Member[]>([])
   const [history, setHistory] = useState<Event[]>([])
+  const [offset, setOffset] = useState(0)
+  const [selected, setSelected] = useState<{ revision: number; variant: ReturnType<typeof deserialize> }>()
+  function move(delta: number) {
+    setSelected(undefined)
+    setOffset(index => index + delta)
+  }
   async function run(action: () => Promise<void>) {
     setBusy(true)
     setError('')
@@ -80,9 +88,9 @@ export function CloudDialog({ close }: { close: () => void }) {
         {user && (
           <>
             {page !== 'home' && (
-              <Btn onClick={back}>
+              <Btn disabled={busy} onClick={() => (page === 'history' && selected ? setSelected(undefined) : back())}>
                 <ArrowLeft />
-                Înapoi
+                {page === 'history' && selected ? 'Toate versiunile' : 'Înapoi'}
               </Btn>
             )}
             {page === 'password' ? (
@@ -155,31 +163,77 @@ export function CloudDialog({ close }: { close: () => void }) {
               </>
             ) : page === 'history' ? (
               <>
-                <p>Deschide o versiune ca proiect local separat. Proiectul comun rămâne intact.</p>
-                {history.map(h => (
-                  <button
-                    className={s.row}
-                    key={h.revision}
-                    disabled={busy || !stable}
-                    onClick={() =>
-                      void run(async () => {
-                        const version = await api.read(v.id, h.revision)
-                        const snapshot = deserialize(v.id, version.data)
-                        disconnect({ ...snapshot, name: snapshot.name + ' · v' + h.revision })
+                {!selected && (
+                  <>
+                    <p>
+                      Păstrăm până la 100 de salvări ale întregului proiect. Apasă „Vezi” pentru a verifica planul fără să ieși din proiect.
+                    </p>
+                    <div className={s.versions}>
+                      {history.slice(offset, offset + 4).map(h => (
+                        <button
+                          key={h.revision}
+                          className={s.row}
+                          disabled={busy || !stable}
+                          title={'Previzualizează versiunea ' + h.revision}
+                          onClick={() =>
+                            void run(async () => {
+                              const snapshot = await api.read(v.id, h.revision)
+                              setSelected({ revision: h.revision, variant: deserialize(v.id, snapshot.data) })
+                            })
+                          }
+                        >
+                          <span>
+                            v{h.revision} {revision === h.revision && '· Curentă'}
+                            <small>
+                              {time(h.saved_at)} · {h.author === user.id ? 'Tu' : 'Colaborator'}
+                            </small>
+                          </span>
+                          <Eye /> Vezi
+                        </button>
+                      ))}
+                    </div>
+                    {!history.length && <p>Nu există versiuni disponibile.</p>}
+                    {history.length > 4 && (
+                      <div className={s.pages}>
+                        <Btn disabled={busy || !offset} onClick={() => move(-4)}>
+                          Mai noi
+                        </Btn>
+                        <small>
+                          {offset + 1}–{Math.min(offset + 4, history.length)} din {history.length}
+                        </small>
+                        <Btn disabled={busy || offset + 4 >= history.length} onClick={() => move(4)}>
+                          Mai vechi
+                        </Btn>
+                      </div>
+                    )}
+                  </>
+                )}
+                {selected && (
+                  <section className={s.version} aria-live="polite">
+                    <b>
+                      {selected.variant.name} · v{selected.revision}
+                    </b>
+                    <ProjectPreview design={selected.variant.design} />
+                    <p>
+                      {selected.variant.design.items.length} obiecte în plan · {selected.variant.layouts.length} amenajări
+                    </p>
+                    <p>
+                      Vei ieși din proiectul cloud și vei edita o copie în „Pe dispozitiv”. Versiunea curentă și istoricul rămân
+                      intacte.
+                    </p>
+                    <Btn
+                      tone="primary"
+                      disabled={busy || !stable}
+                      onClick={() => {
+                        disconnect({ ...selected.variant, name: selected.variant.name.slice(0, 40) + ' · v' + selected.revision })
                         close()
-                      })
-                    }
-                  >
-                    <History />
-                    <span>
-                      Versiunea {h.revision}
-                      <small>
-                        {time(h.saved_at)} · {h.author === user.id ? 'Tu' : 'Colaborator'}
-                      </small>
-                    </span>
-                    <Download />
-                  </button>
-                ))}
+                      }}
+                    >
+                      <Copy />
+                      Deschide v{selected.revision} ca proiect local
+                    </Btn>
+                  </section>
+                )}
               </>
             ) : (
               <>
@@ -236,6 +290,8 @@ export function CloudDialog({ close }: { close: () => void }) {
                       onClick={() =>
                         void run(async () => {
                           setHistory(await api.history(v.id))
+                          setOffset(0)
+                          setSelected(undefined)
                           go('history')
                         })
                       }
@@ -250,7 +306,7 @@ export function CloudDialog({ close }: { close: () => void }) {
                         close()
                       }}
                     >
-                      <Download />
+                      <Copy />
                       Deschide o copie locală
                     </Btn>
                     <Btn disabled={phase === 'saving'} onClick={showDashboard}>

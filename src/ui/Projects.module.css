@@ -80,3 +80,8 @@
  .caption{padding:14px}
 }
 @media(max-width:375px){.tabs small {display:none}}
+
+.actions {display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px;border-top:1px solid var(--line);margin-top:auto}
+.actions button {flex:auto;min-height:44px;font-size:13px}
+.warning {overflow-wrap:anywhere;line-height:1.55}
+@media(min-width:741px){.tabs {flex-wrap:wrap;row-gap:0}}

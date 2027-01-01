@@ -38,3 +38,7 @@
   .revision { flex-wrap: wrap; }
   .revision span { flex: 1; min-width: 110px; }
 }
+
+.scroll>.info,.guide {overflow-wrap:anywhere;line-height:1.45;margin-top:8px}
+.guide {font-size:13px;color:var(--ink-2)}
+.guide summary {cursor:pointer;font-weight:600;color:var(--accent);padding-block:8px}

@@ -38,7 +38,10 @@ Pentru Pages, adaugă aceleași valori în GitHub Actions → Variables la nivel
 3. Deschide numele proiectului → **Gestionează accesul** și adaugă adresa unui cont confirmat. Colaboratorul îl găsește în **Partajate cu mine**. Proprietarul poate retrage accesul. Copiile deja descărcate rămân pe dispozitive.
 4. Editările se salvează după terminarea gestului. Realtime anunță versiunile noi. Fiecare dispozitiv își păstrează camera și instrumentele. Schimbarea amenajării active se vede la toți membrii. Primirea modificărilor altcuiva resetează Anulează/Refă ca să nu rescrie aceste modificări.
 5. Cât timp aplicația este încărcată și sesiunea este activă, poți continua fără rețea folosind copiile proiectelor deschise anterior. Browserul păstrează ultima versiune sincronizată în IndexedDB și editările în așteptare în localStorage, în clar, separat pe cont. Evită dispozitivele comune. Proiectul deschis se sincronizează la reconectare. Dacă ai ieșit din editor, redeschide proiectul marcat cu **Editări nesincronizate**. Proiectele create offline rămân locale până când alegi să le copiezi.
-6. La conflict, salvează o copie locală și redeschide proiectul comun. Din **Istoric comun** poți recupera separat oricare dintre ultimele 100 de versiuni.
+6. La conflict, salvează o copie locală și redeschide proiectul comun. Din **Istoric comun** poți recupera separat oricare dintre ultimele 100 de versiuni. **Vezi** afișează planul. **Deschide ca proiect local** închide editorul cloud și păstrează o copie separată în **Pe dispozitiv**.
+7. Proprietarii și editorii pot redenumi proiectul din lista de proiecte. Doar proprietarul îl poate muta în **Coș**, restaura sau șterge definitiv. Restaurarea păstrează colaboratorii și istoricul. Pentru o instalare existentă, aplică migrarea `20270101000100_project_trash.sql` înainte de a publica interfața.
+
+Pe touchpad, glisează cu două degete pentru a deplasa planul, a roti vederea 3D sau a privi în jur în tur. În 3D, ține Alt în timp ce glisezi pentru a deplasa camera fără rotire. Apropie sau depărtează degetele pentru zoom.
 
 `npm run test:projects` verifică fluxurile din Edge și WebKit cu răspunsuri Supabase simulate, fără conturi reale. Necesită Edge și `npx playwright-core install webkit`.
 

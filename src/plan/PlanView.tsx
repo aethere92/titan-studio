@@ -13,7 +13,7 @@ import { cameras } from '../state/session'
 import { registerDrop } from '../state/drop'
 import { additive, begin, end, moveItem, pickItem, select, selectMany, turnItem, useDesign, useHouse, useSelected, useStore } from '../state/store'
 import { useWalker } from '../state/walker'
-import { wheelKind } from '../state/wheel'
+import { wheelKind, swipe, zoomFactor, safariPinch } from '../state/wheel'
 import s from './PlanView.module.css'
 
 /** Below this pane height the chains would crowd out the plan itself. */
@@ -69,17 +69,25 @@ export function PlanView() {
 
   const zoom = useCallback((f: number, cx: number, cy: number) => {
     moved.current = true
-    const p = toPlan(cx, cy)
-    setCam((c) => { const k = Math.max(1.2, Math.min(40, c.k * f)), q = k / c.k; return { k, x: p.x + (c.x - p.x) * q, y: p.y + (c.y - p.y) * q } })
-  }, [toPlan])
+    const r = svg.current!.getBoundingClientRect()
+    const dx = cx - r.left - r.width / 2, dy = cy - r.top - r.height / 2
+    setCam(c => {
+      const k = Math.max(1.2, Math.min(40, c.k * f))
+      return { k, x: c.x + dx * (c.k - k), y: c.y + dy * (c.k - k) }
+    })
+  }, [])
   useEffect(() => {
     const el = svg.current!
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
-      if (wheelKind(e) === 'pad') { moved.current = true; setCam((c) => ({ ...c, x: c.x + e.deltaX * c.k, y: c.y + e.deltaY * c.k })); return }
-      zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0014)), e.clientX, e.clientY)
+      if (wheelKind(e) !== 'pad') return zoom(zoomFactor(e), e.clientX, e.clientY)
+      const [dx,dy] = swipe(e.deltaX,e.deltaY)
+      moved.current = true
+      setCam(c => ({ ...c, x: c.x + dx * c.k, y: c.y + dy * c.k }))
     }
-    el.addEventListener('wheel', wheel, { passive: false }); return () => el.removeEventListener('wheel', wheel)
+    const removePinch = safariPinch(el, zoom)
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => { removePinch(); el.removeEventListener('wheel', wheel) }
   }, [zoom])
 
   /* One pointer drags an object or pans; two pointers pinch. */

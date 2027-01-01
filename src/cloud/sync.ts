@@ -143,7 +143,7 @@ class Editor {
       this.channel = client!
         .channel('titan:' + this.project)
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'titan_projects', filter: 'id=eq.' + this.project }, e => {
-          if (Number(e.new.revision) > this.base.revision) this.refresh()
+          if (e.new.deleted_at || Number(e.new.revision) > this.base.revision) this.refresh()
         })
         .subscribe(state => {
           if (this.closed) return
@@ -225,8 +225,8 @@ class Editor {
         if (e instanceof ApiError && e.code === '42501') {
           this.blocked = true
           void backup.remove(this.user, this.project).catch(() => {})
-          toast('Acces retras. Am închis proiectul.')
-          disconnect()
+          toast('Proiectul a fost mutat în coș sau accesul a fost retras.')
+          showDashboard()
         }
       }
     } finally {

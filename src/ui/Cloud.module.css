@@ -12,3 +12,13 @@
 .row svg,.status svg {flex:none;width:19px;height:19px}
 button.row:hover {background:var(--hover);border-radius:8px}
 .create {padding:14px;background:var(--sheet);border-radius:12px}
+
+.versions,.version {display:grid;grid-template-columns:minmax(0,1fr)}
+.versions .row {gap:6px;padding:7px 10px;color:var(--accent);font-size:13px;border-radius:8px}
+.versions .row span {color:var(--ink)}
+.pages {display:flex;align-items:center;justify-content:space-between}
+.pages button,.version button {min-height:44px}
+.version {gap:8px}
+.version>span {height:clamp(120px,30dvh,230px);width:100%;aspect-ratio:auto;border-radius:10px}
+.version b {overflow-wrap:anywhere}
+.version button {white-space:normal}

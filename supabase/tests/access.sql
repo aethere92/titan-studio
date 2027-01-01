@@ -36,6 +36,27 @@ begin
   if obj is distinct from '{"name":"Private","item:desk":{"x":4}}'::jsonb then raise exception 'Incorrect history'; end if;
   if public.titan_read(pid)->'data' ? 'item:desk' then raise exception 'not deleted'; end if;
   perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+  perform public.titan_save(pid,3,'{"name":"Renamed"}');
+  if public.titan_read(pid)->'data'->>'name' <> 'Renamed' then raise exception 'rename failed'; end if;
+  begin
+    perform public.titan_trash(pid,4,'purge');
+    raise exception 'purged active project';
+  exception when raise_exception then if sqlerrm <> 'invalid_trash_action' then raise; end if; end;
+  perform public.titan_trash(pid,4,'trash');
+  if not exists(select from public.titan_projects where id=pid and deleted_at is not null) then raise exception 'missing trash'; end if;
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+  if exists(select from public.titan_projects where id=pid) then raise exception 'trash visible to editor'; end if;
+  begin
+    perform public.titan_trash(pid,4,'restore');
+    raise exception 'editor restored project';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.titan_save(pid,4,'{"name":"Hidden"}');
+    raise exception 'edited trash';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+  perform public.titan_trash(pid,4,'restore',(select deleted_at from public.titan_projects where id=pid));
+  if (select count(*) from public.titan_history(pid)) <> 4 then raise exception 'lost history'; end if;
   perform public.titan_members(pid,null,'10000000-0000-4000-8000-000000000002');
   perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
   if exists(select from public.titan_projects where id=pid) then raise exception 'member still sees project'; end if;
@@ -48,6 +69,10 @@ begin
     perform public.titan_save(pid,3,'{"name":"Unauthorized"}');
     raise exception 'member still writes';
   exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+  perform public.titan_trash(pid,4,'trash');
+  perform public.titan_trash(pid,4,'purge',(select deleted_at from public.titan_projects where id=pid));
+  if exists(select from public.titan_projects where id=pid) then raise exception 'purge failed'; end if;
 end $$;
 set local role anon;
 do $$ begin

@@ -38,6 +38,8 @@ export function SetupsPanel() {
       </select><ChevronDown />
     </div>
     <div key={room} className={s.scroll}>
+      <p className={s.info}>Proiectul „{a.name}” cuprinde tot apartamentul. O amenajare păstrează mobilierul și finisajele unei camere.</p>
+      <details className={s.guide}><summary>Cum modific o cameră?</summary>Alege o variantă și mută obiectele în plan sau în 3D. Schimbă materialele din „Finisaje”. Editările se salvează automat{shared ? ' pentru toți colaboratorii' : ' pe dispozitiv'}. Pentru a păstra originalul, apasă „Amenajare nouă” înainte să editezi.</details>
       <div className={s.heading}><h3>Amenajările mele</h3><span>{list.length}</span></div>
       {list.map(l => {
         const on = l.active && !preview
@@ -47,6 +49,7 @@ export function SetupsPanel() {
             <span><b>{l.favorite && <Star aria-label="Preferată" fill="currentColor" />}{l.name}</b>
               <small>{l.data.items.length} obiecte · {stamp(l.updated)}</small>
               {on && <em><Check />Activă · {saving === 'error' ? 'Salvare eșuată' : saving === 'pending' ? 'Se salvează…' : shared ? 'În cloud' : 'Salvată local'}</em>}
+              {!on && <em>Activează în proiect</em>}
             </span>
           </button>
           {!preview && <LayoutMenu layout={l} only={list.length === 1} />}

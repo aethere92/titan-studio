@@ -10,7 +10,7 @@ import { setFly } from '../state/teleport'
 import { joystick, lens, useWalker } from '../state/walker'
 import { cameras } from '../state/session'
 import { editingControl } from '../state/keyboard'
-import { wheelKind } from '../state/wheel'
+import { wheelKind, swipe, zoomFactor, safariPinch } from '../state/wheel'
 
 /** Pointer currently dragging an object; camera controls ignore it. */
 export const held: { id: number | null } = { id: null }
@@ -52,14 +52,24 @@ export function OrbitRig() {
     const guard = (e: PointerEvent) => { c.enabled = held.id !== e.pointerId || e.type === 'pointerup' }
     const off = new T.Vector3(), ball = new T.Spherical()
     const wheel = (e: WheelEvent) => {
-      if (wheelKind(e) !== 'pad') return // notches and pinches zoom
+      if (wheelKind(e) !== 'pad') return // OrbitControls zooms to cursor
       e.preventDefault(); e.stopImmediatePropagation()
-      ball.setFromVector3(off.copy(camera.position).sub(c.target)); ball.theta += e.deltaX * 0.004; ball.phi = clamp(ball.phi + e.deltaY * 0.004, 0.02, 1.45)
+      if (held.id !== null) return
+      const [dx,dy] = swipe(e.deltaX,e.deltaY)
+      if (e.altKey) { c.pan(-dx,-dy); c.update(); return }
+      ball.setFromVector3(off.copy(camera.position).sub(c.target))
+      ball.theta += dx * 0.003
+      ball.phi = clamp(ball.phi + dy * 0.0022, 0.02, 1.45)
       camera.position.copy(c.target).add(off.setFromSpherical(ball)); c.update(); invalidate()
     }
+    const removePinch = safariPinch(el, factor => {
+      off.copy(camera.position).sub(c.target).multiplyScalar(factor)
+      camera.position.copy(c.target).add(off)
+      c.update()
+    })
     el.addEventListener('wheel', wheel, { passive: false, capture: true })
     window.addEventListener('pointermove', guard, true); window.addEventListener('pointerup', guard, true)
-    return () => { el.removeEventListener('wheel', wheel, true); window.removeEventListener('pointermove', guard, true); window.removeEventListener('pointerup', guard, true); c.dispose(); controls.current = null }
+    return () => { removePinch(); el.removeEventListener('wheel', wheel, true); window.removeEventListener('pointermove', guard, true); window.removeEventListener('pointerup', guard, true); c.dispose(); controls.current = null }
   }, [camera, gl, invalidate])
   const k = useMemo(() => share(size), [size]), aspect = (size.width * k) / Math.max(1, size.height)
   useEffect(() => { const cam = camera as T.PerspectiveCamera; cam.fov = narrow(32, k); cam.updateProjectionMatrix(); invalidate() }, [camera, k, invalidate])
@@ -120,9 +130,13 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
     }
     const up = (e: PointerEvent) => { if (last?.id === e.pointerId) last = null }
     const wheel = (e: WheelEvent) => {
-      e.preventDefault(); const kind = wheelKind(e)
-      if (kind === 'pad') { stop(); look(e.deltaX, e.deltaY, 0.75) } else { lens.fov = clamp(lens.fov * Math.exp(e.deltaY * (kind === 'pinch' ? 0.01 : 0.0012)), 30, 90); invalidate() }
+      e.preventDefault()
+      if (wheelKind(e) !== 'pad') return zoom(zoomFactor(e))
+      const [dx,dy] = swipe(e.deltaX,e.deltaY)
+      stop(); look(dx, dy, 0.55)
     }
+    const zoom = (factor:number) => { lens.fov = clamp(lens.fov * factor, 30, 90); invalidate() }
+    const removePinch = safariPinch(el, zoom)
     const kd = (e: KeyboardEvent) => {
       if (editingControl(e) || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.code === 'Escape') return stop()
@@ -141,7 +155,7 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
       [window, 'contextmenu', reset], [window, 'blur', reset], [document, 'visibilitychange', reset], [document, 'pointerlockchange', reset],
     ]
     for (const [t, n, f, o] of all) t.addEventListener(n, f, o)
-    return () => { off(); for (const [t, n, f] of all) t.removeEventListener(n, f); if (document.pointerLockElement === el) document.exitPointerLock() }
+    return () => { removePinch(); off(); for (const [t, n, f] of all) t.removeEventListener(n, f); if (document.pointerLockElement === el) document.exitPointerLock() }
   }, [gl, invalidate])
   const v = useRef(new T.Vector3())
   useFrame((_, raw) => {
