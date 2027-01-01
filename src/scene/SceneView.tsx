@@ -50,6 +50,8 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
   const full = useStore(v => v.tourFull)
   const selection = useStore(v => v.selection), multi = useStore(v => v.multi), replacing = useStore(v => v.replacing)
   const house = useHouse(), design = useDesign(), selected = useSelected()
+  const hoverItem = useStore(v=>v.hoverItem)
+  const hovered = hoverItem && design.items.find(i=>i.id===hoverItem && !i.hidden)
   const axes = useStore(v => v.axes)
   const members = useMemo(() => selection.length ? selectionMembers(design.items, selection) : [], [design.items, selection])
   const walls = useStore((v) => v.walls), room = useStore((v) => v.room), dragging = useStore((v) => v.dragging), doors = useStore((v) => v.showDoors)
@@ -97,7 +99,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
   useEffect(() => { if (!dragging) gl.shadowMap.needsUpdate = true; touch() }, [gl, house, design, walls, walking, room, dragging, doors, models, warm, paintRoom, surface])
   // Adding or removing a secondary outline leaves the first selected item unchanged.
   // Refresh the cached frame without marking the scene's shadows dirty.
-  useEffect(touch, [selection, multi, replacing, full, axes])
+  useEffect(touch, [selection, multi, replacing, full, axes, hoverItem])
   useEffect(() => { if (active) touch() }, [active, size])
 
   const ground = useCallback((x: number, y: number, h = 0): Point | null => {
@@ -196,6 +198,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
       {!full && selected && (members.length > 1 || multi || replacing
         ? design.items.filter(i => selection.includes(i.id)).map(i => <Outline key={i.id} item={i} bad={!!issues(i, house, design.items, i.id).length} />)
         : <Selection3D item={selected} ground={ground} />)}
+      {hovered && !selection.includes(hovered.id) && <Outline item={hovered} bad={false}/>}
       {!full && axes && !replacing && members.length > 0 && !members.some(i => i.locked) && <MoveAxes items={members} />}
       {!walking && <Marquee />}
       {walking ? <WalkRig obstacles={obstacles} /> : <OrbitRig />}

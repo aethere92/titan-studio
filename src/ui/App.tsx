@@ -60,6 +60,7 @@ export function App() {
 
 function Editor() {
   const view = useStore((v) => v.view), panel = useStore((v) => v.panel), splitWalk = useStore((v) => v.splitWalk), room = useStore((v) => v.room)
+  const pickingList = useStore(v=>v.pickingList && v.panel==='catalog' && v.list)
   const selected = useSelected(), incoming = useStore((v) => v.incoming)
   const preview = useStore(v => !!v.preview), replacing = useStore(v => v.replacing)
   const [legacy,setLegacy] = useState('')
@@ -101,10 +102,10 @@ function Editor() {
             <button key={id} type="button" disabled={preview && id !== 'setups'} aria-pressed={panel === id} onClick={() => openPanel(panel === id ? null : id)}><Icon /><span>{label}</span></button>
           ))}
         </nav>
-        {replacing && selected && <aside data-drawer className={s.panel} aria-label="Înlocuiește obiectul">
+        {replacing && selected && <aside data-drawer data-replace className={s.panel} aria-label="Înlocuiește obiectul">
           <CatalogPanel target={selected} />
         </aside>}
-        {!replacing && panel && !(selected && isPhone()) && (
+        {!replacing && panel && !(selected && isPhone() && !pickingList) && (
           <aside data-drawer className={s.panel} aria-label={tabs.find((t) => t.id === panel)!.label}>
             {panel === 'setups' ? <SetupsPanel /> : panel === 'catalog' ? <ObjectsPanel /> : panel === 'finishes' ? <FinishesPanel /> : panel === 'checks' ? <ChecksPanel /> : <DimsPanel />}
           </aside>
@@ -124,7 +125,7 @@ function Editor() {
           ) : <StageTools />}
           <Toast />
         </main>
-        {selected && !replacing && <Inspector item={selected} />}
+        {selected && !replacing && !(pickingList && isPhone()) && <Inspector item={selected} />}
       </div>
     </Tooltip.Provider>
   )
@@ -133,7 +134,7 @@ function Editor() {
 /** Dimensions are explained on the plan, so that panel brings the plan along. */
 function openPanel(panel: Panel) {
   const { view } = useStore.getState()
-  useStore.setState({ panel, marquee: false, ...(panel === 'dims' ? { room: null, view: view === '3d' || view === 'walk' ? 'plan' as const : view } : {}) })
+  useStore.setState({ panel, pickingList:false, marquee: false, ...(panel === 'dims' ? { room: null, view: view === '3d' || view === 'walk' ? 'plan' as const : view } : {}) })
   if (panel) { select(null); useStore.setState({ help: false }) }
 }
 

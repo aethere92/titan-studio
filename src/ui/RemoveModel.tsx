@@ -5,8 +5,8 @@ import { removeDeviceModel, useLibrary } from '../cloud/library'
 import { Btn, Dialog } from './kit'
 import s from './Panels.module.css'
 
-export function RemoveModel({ product }: { product: Product }) {
-  const [open, setOpen] = useState(false)
+export function RemoveModel({ product, close }: { product: Product; close?: () => void }) {
+  const [open, setOpen] = useState(!!close)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const published = useLibrary(s => s.published.has(product.id))
@@ -15,6 +15,7 @@ export function RemoveModel({ product }: { product: Product }) {
     try {
       await removeDeviceModel(product.id)
       setOpen(false)
+      close?.()
     } catch {
       setError(true)
     } finally {
@@ -23,19 +24,30 @@ export function RemoveModel({ product }: { product: Product }) {
   }
   return (
     <>
-      <Btn
-        tone="danger"
-        className={s.removeModel}
-        aria-label={'Șterge de pe dispozitiv ' + product.name}
-        onClick={() => {
-          setError(false)
-          setOpen(true)
+      {!close && (
+        <Btn
+          tone="danger"
+          className={s.removeModel}
+          aria-label={'Șterge de pe dispozitiv ' + product.name}
+          onClick={() => {
+            setError(false)
+            setOpen(true)
+          }}
+        >
+          <Trash2 />
+          Șterge
+        </Btn>
+      )}
+      <Dialog
+        open={open}
+        title="Ștergi de pe dispozitiv?"
+        onClose={() => {
+          if (!busy) {
+            setOpen(false)
+            close?.()
+          }
         }}
       >
-        <Trash2 />
-        Șterge
-      </Btn>
-      <Dialog open={open} title="Ștergi de pe dispozitiv?" onClose={() => !busy && setOpen(false)}>
         <p className={s.removeInfo}>Fișierul „{product.name}” și miniatura lui vor fi șterse din acest browser.</p>
         <p className={s.removeInfo}>
           {published
@@ -43,7 +55,13 @@ export function RemoveModel({ product }: { product: Product }) {
             : 'Piesele din proiecte își păstrează poziția și dimensiunile, dar vor apărea ca volume simple dacă modelul nu este disponibil în cloud.'}
         </p>
         {error && <p role="alert">Ștergerea a eșuat. Încearcă din nou.</p>}
-        <Btn disabled={busy} onClick={() => setOpen(false)}>
+        <Btn
+          disabled={busy}
+          onClick={() => {
+            setOpen(false)
+            close?.()
+          }}
+        >
           Anulează
         </Btn>
         <Btn disabled={busy} tone="danger" onClick={() => void remove()}>

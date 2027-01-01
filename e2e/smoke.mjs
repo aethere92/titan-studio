@@ -91,7 +91,7 @@ await step('undo / redo din tastatură', async () => {
 await step('tragere din catalog în plan', async () => {
   const n = (await saved(p)).design.items.length
   await p.keyboard.press('Escape'); await p.getByRole('button', { name: 'Obiecte' }).click(); await p.getByRole('searchbox').fill('noptiera hemme'); await p.waitForTimeout(500)
-  const [x, y] = await centre(p.locator('button[data-product]').first()), r = await p.getByRole('application').boundingBox()
+  const [x, y] = await centre(p.locator('[data-card] img').first()), r = await p.getByRole('application').boundingBox()
   await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 60, y + 10, { steps: 4 }); await p.mouse.move(r.x + r.width * 0.56, r.y + r.height * 0.3, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(500)
   assert.equal((await saved(p)).design.items.length, n + 1)
   await p.keyboard.press('Delete'); await p.waitForTimeout(450); assert.equal((await saved(p)).design.items.length, n)

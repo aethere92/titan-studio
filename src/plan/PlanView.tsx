@@ -179,6 +179,15 @@ export function PlanView() {
     const near = ([['n', p.y - r.y], ['s', r.y + r.d - p.y], ['w', p.x - r.x], ['e', r.x + r.w - p.x]] as const).toSorted((a, b) => a[1] - b[1])[0]
     useStore.setState({ paintRoom: r.id, surface: near[1] < Math.min(reach, Math.min(r.w, r.d) * 0.3) ? near[0] : 'floor' })
   }
+  const hovered = useStore(v=>v.hoverItem)
+  const locate = useStore(v=>v.locate)
+  const lastLocate = useRef(locate)
+  useLayoutEffect(()=>{
+    if(!locate || locate===lastLocate.current)return
+    lastLocate.current=locate
+    moved.current=true
+    setCam({x:locate.x,y:locate.y,k:Math.max(2,Math.max(locate.w,locate.d)*2.5/Math.max(100,Math.min(size.w,size.h)))})
+  },[locate,size])
   const k = cam.k, vb = `${cam.x - (size.w / 2) * k} ${cam.y - (size.h / 2) * k} ${size.w * k || 1} ${size.h * k || 1}`
   const sorted = useMemo(() => design.items.filter(i => !i.hidden).sort((a, b) => a.z + a.h - b.z - b.h), [design.items])
   const showWalker = view === 'walk' || (view === 'split' && splitWalk)
@@ -194,6 +203,7 @@ export function PlanView() {
         <Marked house={house} k={k} />
         <Labels house={house} k={k} hide={!!selected || measuring || dims} />
         {showDims && !room && size.h > CHAINS_MIN && <Chains house={house} k={k} />}
+        {sorted.filter(i=>i.id===hovered).map(i=><rect key={i.id} transform={`translate(${i.x} ${i.y}) rotate(${i.rot})`} x={-i.w/2} y={-i.d/2} width={i.w} height={i.d} pointerEvents="none" stroke="var(--accent)" strokeWidth={3*k} fill="var(--accent)" fillOpacity={.2}/>)}
         <DimFocus house={house} k={k} />
         {selected && (selection.length > 1 || multi || replacing
           ? sorted.filter(i => selection.includes(i.id)).map(i =>

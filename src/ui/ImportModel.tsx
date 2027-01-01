@@ -57,7 +57,7 @@ function Turntable({ model, tested }: { model: Model; tested: (image: string) =>
   )
 }
 
-export default function ImportModel({ close, place }: { close: () => void; place: (p: Product) => void }) {
+export default function ImportModel({ close, place, initial }: { initial?: Product; close: () => void; place: (p: Product) => void }) {
   const [model, setModel] = useState<Model>()
   const [name, setName] = useState('')
   const [scale, setScale] = useState(1)
@@ -106,19 +106,27 @@ export default function ImportModel({ close, place }: { close: () => void; place
       setBusy(false)
     }
   }
+  useEffect(() => {
+    if (initial) void load(initial)
+  }, [initial])
   const mm = (n: number) => Math.round(n * scale * 1000)
-  const p = model && (model.saved ?? customProduct(model.id, name.trim(), mm(model.size.x), mm(model.size.z), mm(model.size.y)))
+  const p =
+    model &&
+    (model.saved
+      ? { ...model.saved, name: name.trim() }
+      : customProduct(model.id, name.trim(), mm(model.size.x), mm(model.size.z), mm(model.size.y)))
   const fits = p && p.w >= 10 && p.d >= 10 && p.h >= 1 && p.w <= 8000 && p.d <= 8000 && p.h <= 5000
   async function save(shared: boolean) {
-    if (!model || !p || !fits || !tested || busy || !p.name) return
+    if (!model || !p || !fits || (!tested && (shared || !model.saved)) || busy || !p.name) return
     setBusy(true)
     setError('')
     try {
-      const product = { ...p, thumbnail }
+      const product = { ...p, thumbnail: thumbnail || p.thumbnail }
       if (shared) await publishModel(product, model.file)
-      else if (!model.saved) await saveModel(product, model.file)
+      else await saveModel(product, model.file)
       close()
       if (shared) toast('Obiect publicat în catalogul comun.')
+      else if (model.saved) toast('Modificările au fost salvate pe dispozitiv.')
       else if (!cloud) place(p)
       else toast('Salvat local. Deschide un proiect de pe dispozitiv pentru testare.')
     } catch {
@@ -128,27 +136,31 @@ export default function ImportModel({ close, place }: { close: () => void; place
     }
   }
   return (
-    <Dialog open title="Importă obiect 3D" onClose={() => !busy && close()}>
+    <Dialog open title={initial?'Gestionează modelul 3D':'Importă obiect 3D'} onClose={() => !busy && close()}>
       <div className={s.body}>
-        <label>
-          GLB 2.0 · maximum 8 MB
-          <input
-            type="file"
-            accept=".glb,model/gltf-binary"
-            disabled={busy}
-            onChange={e => {
-              const file = e.target.files?.[0]
-              if (file) void load(file)
-              e.target.value = ''
-            }}
-          />
-        </label>
-        {!model && local.length > 0 && (
+        {!initial && (
+          <label>
+            GLB 2.0 · maximum 8 MB
+            <input
+              type="file"
+              accept=".glb,model/gltf-binary"
+              disabled={busy}
+              onChange={e => {
+                const file = e.target.files?.[0]
+                if (file) void load(file)
+                e.target.value = ''
+              }}
+            />
+          </label>
+        )}
+        {!initial && !model && local.length > 0 && (
           <>
             <b>Salvate pe dispozitiv</b>
             {local.map(p => (
               <div key={p.id} className={s.localRow}>
-                <Btn disabled={busy} onClick={() => void load(p)}>{p.name}</Btn>
+                <Btn disabled={busy} onClick={() => void load(p)}>
+                  {p.name}
+                </Btn>
                 <RemoveModel product={p} />
               </div>
             ))}
@@ -170,7 +182,7 @@ export default function ImportModel({ close, place }: { close: () => void; place
             <p>{tested ? 'Model verificat în 3D' : 'Trage pe model pentru a-l verifica din mai multe unghiuri.'}</p>
             <label>
               Nume
-              <input value={name} disabled={!!model.saved || busy} maxLength={60} onChange={e => setName(e.target.value)} />
+              <input value={name} disabled={busy} maxLength={60} onChange={e => setName(e.target.value)} />
             </label>
             {!model.saved && (
               <label>
@@ -192,11 +204,9 @@ export default function ImportModel({ close, place }: { close: () => void; place
                 Ajustează scara. Baza trebuie să aibă între 1 și 800 cm pe fiecare latură, iar înălțimea cel mult 500 cm.
               </p>
             )}
-            {(!cloud || !model.saved) && (
-              <Btn tone="soft" disabled={!tested || !fits || !p.name || busy} onClick={() => void save(false)}>
-                {cloud ? 'Salvează pe dispozitiv' : model.saved ? 'Adaugă în cameră' : 'Salvează local și adaugă'}
-              </Btn>
-            )}
+            <Btn tone="soft" disabled={(!tested && !model.saved) || !fits || !p.name || busy} onClick={() => void save(false)}>
+              {model.saved || cloud ? 'Salvează pe dispozitiv' : 'Salvează local și adaugă'}
+            </Btn>
             {library.publish ? (
               <>
                 <p>

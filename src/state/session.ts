@@ -16,7 +16,21 @@ interface Cameras {
   fov?: number
 }
 export const cameras: Cameras = {}
-export interface CatalogFilters { q: string; cat: Category | 'device' | null; fits: boolean; limit: number; top: number }
+export interface CatalogFilters {
+  q: string
+  cat: Category | 'device' | null
+  fits: boolean
+  limit: number
+  top: number
+  source?: string
+  brand?: string
+  sort?: string
+  mode?: '' | 'favorites' | 'recent'
+  layout?: 'grid' | 'list'
+  w?: string
+  d?: string
+  h?: string
+}
 export const filters: { catalog?: CatalogFilters; replacement?: CatalogFilters } = {}
 
 // Only durable tools and preferences. Never resume a pointer gesture or a route.

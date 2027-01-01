@@ -37,6 +37,8 @@ export function OrbitRig() {
   const house = useHouse(), room = useStore((v) => v.room)
   const controls = useRef<OrbitControls>(null)
   const resume = useRef(cameras.orbit)
+  const locate=useStore(v=>v.locate)
+  const lastLocate=useRef(locate)
   useEffect(() => {
     const el = gl.domElement, c = new OrbitControls(camera, el)
     controls.current = c
@@ -92,6 +94,15 @@ export function OrbitRig() {
     c.update(); invalidate()
     // Refit only when the focus or the pane shape changes, never while editing.
   }, [room, Math.round(aspect * 4), camera, invalidate]) // eslint-disable-line
+  useEffect(()=>{
+    const c=controls.current
+    if(!locate||locate===lastLocate.current||!c)return
+    lastLocate.current=locate
+    const direction=camera.position.clone().sub(c.target).normalize()
+    c.target.set(locate.x/1000,(locate.z+locate.h/2)/1000,locate.y/1000)
+    camera.position.copy(c.target).addScaledVector(direction,Math.max(2,Math.hypot(locate.w,locate.d,locate.h)/400))
+    c.update();invalidate()
+  },[locate,camera,invalidate])
   return null
 }
 

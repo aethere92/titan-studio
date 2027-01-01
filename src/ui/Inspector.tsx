@@ -228,12 +228,12 @@ function Single({ item }: { item: Item }) {
   const alignmentTurns = useViewQuarter(view, base && target === base ? base.rot : 0)
   const status = bad.map(b => b.text).join(' · ')
   return (
-    <aside data-drawer data-level={level} className={cx(s.card, s.single)} aria-label={'Obiect selectat: ' + p.name}>
+    <aside data-drawer data-level={level} className={cx(s.card, s.single)} aria-label={'Obiect selectat: ' + (item.label || p.name)}>
       <SheetHandle level={level} />
       <div className={s.head}>
         {thumb ? <img src={thumb} alt="" width={42} height={42} /> : <Box />}
         <div className={s.identity}>
-          <h2 title={p.name}>{p.name}</h2>
+          <h2 title={item.label || p.name}>{item.label || p.name}</h2>
           <p>{[p.brand, room?.name].filter(Boolean).join(' · ')}</p>
         </div>
         <span role="status" className={s.status}>
@@ -536,7 +536,7 @@ function GroupInspector({ items, multi }: { items: Item[]; multi: boolean }) {
   return (
     <aside data-drawer className={cx(s.card, s.group)} aria-label="Selectare multiplă">
       <div className={s.head}>
-        <h2>{items.length === 1 ? 'Un obiect selectat' : items.length + ' obiecte selectate'}</h2>
+        <h2>{grouped && items[0].groupLabel || (items.length === 1 ? 'Un obiect selectat' : items.length + ' obiecte selectate')}</h2>
         <IconBtn label="Deselectează tot" onClick={() => select(null)}>
           <X />
         </IconBtn>
@@ -560,7 +560,7 @@ function GroupInspector({ items, multi }: { items: Item[]; multi: boolean }) {
       <EditTools items={items} />
       <div className={s.members}>
         {items.map(i => {
-          const label = productById(i.product)!.name,
+          const label = i.label || productById(i.product)!.name,
             conflict = issues(i, house, all, i.id)[0]
           return (
             <div key={i.id}>

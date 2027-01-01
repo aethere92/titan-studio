@@ -58,6 +58,8 @@ export interface Item {
   color?: string
   owned?: boolean
   locked?: boolean
+  label?: string
+  groupLabel?: string
   group?: string
   hidden?: boolean
 }

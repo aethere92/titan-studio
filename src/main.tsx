@@ -12,6 +12,7 @@ if (viewport) {
   const fit = () => {
     if (Math.abs(viewport.scale - 1) < 0.01 && viewport.height > 0) {
       const { style } = document.documentElement
+      document.documentElement.toggleAttribute('data-keyboard', innerHeight - viewport.height > 135)
       style.setProperty('--visible-height', viewport.height + 'px')
       style.setProperty('--visible-top', Math.max(0, viewport.offsetTop) + 'px')
     }

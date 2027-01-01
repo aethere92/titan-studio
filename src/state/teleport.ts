@@ -23,6 +23,16 @@ export function teleport(id: RoomId) {
   }).reduce((m, q) => (q.seen > m.seen ? q : m))
   useWalker.setState({ ...best.at, seated: false, z: eyeHeight(), yaw: best.yaw, pitch: -0.14, path: [] })
 }
+export function lookAtItem(item: Item) {
+  const {view,splitWalk} = useStore.getState()
+  const room = roomAt(getHouse(design().house),item.x,item.y)?.id ?? null
+  useStore.setState({ locate: {...item}, room })
+  if(view === 'walk' || (view === 'split' && splitWalk)) {
+    if(room) teleport(room)
+    const w=useWalker.getState(),dx=item.x-w.x,dy=item.y-w.y
+    useWalker.setState({yaw:Math.atan2(dx,dy),pitch:Math.max(-1.35,Math.min(1.25,Math.atan2(item.z+item.h/2-w.z,Math.hypot(dx,dy)))),path:[]})
+  }
+}
 /** Brings a room into view: the plan and the 3D camera frame it, the tour steps into it. */
 export function goRoom(id: RoomId | null, walking: boolean) {
   useStore.setState({ room: id }); if (walking && id) teleport(id)

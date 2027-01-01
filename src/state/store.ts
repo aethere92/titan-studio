@@ -39,6 +39,9 @@ interface State {
   multi: boolean
   replacing: boolean
   details: 0 | 1 | 2 | null
+  hoverItem?: string
+  locate?: Item
+  pickingList?: boolean
   gapFocus?: { id: string; side: Side }
   room: RoomId | null
   view: View
@@ -142,6 +145,8 @@ if (typeof window !== 'undefined') {
 
 /* ---------- editing ---------- */
 let gesture: Design | null = null
+// Catalog counts and room warnings only need the committed positions, not every drag frame.
+export const useSidebarItems = () => useStore(s => (s.dragging && gesture ? gesture : designOf(s)).items)
 export function editApartment(fn: (a: Variant) => Variant, reset = false) {
   set(s => ({
     variants: s.variants.map(a => a.id === s.activeId ? fn(a) : a),
@@ -202,7 +207,7 @@ function validSelection(d: Design) {
 
 export function select(id: string | null) {
   if (get().preview) return
-  set({ selection: id ? expand([id]) : [], multi: false, replacing: false, details: null })
+  set({ pickingList: false, selection: id ? expand([id]) : [], multi: false, replacing: false, details: null })
 }
 export const additive = (e: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>) => e.shiftKey || e.ctrlKey || e.metaKey
 export function pickItem(id: string, extend = false) {
@@ -235,8 +240,27 @@ export function groupSelection(join: boolean) {
   const ids = get().selection, group = join ? uid() : undefined
   if (join && ids.length < 2) return
   const old = new Set(design().items.filter(i => ids.includes(i.id) && i.group).map(i => i.group))
-  change(d => ({ ...d, items: d.items.map(i => ids.includes(i.id) ? { ...i, group } : old.has(i.group) ? { ...i, group: undefined } : i) }))
+  change(d => ({ ...d, items: d.items.map(i => ids.includes(i.id) ? { ...i, group, groupLabel: undefined } : old.has(i.group) ? { ...i, group: undefined, groupLabel: undefined } : i) }))
   set({ multi: false })
+}
+export function editRows(ids: string[], patch: Pick<Partial<Item>, 'label' | 'groupLabel' | 'hidden' | 'locked'> | 'delete') {
+  end()
+  const items = design().items.filter(i => ids.includes(i.id))
+  if (!items.length || !editable()) return
+  if (patch === 'delete' && items.some(i => i.locked)) return toast('Deblochează piesele înainte de ștergere.')
+  change(d => {
+    if (patch !== 'delete') return { ...d, items: d.items.map(i => ids.includes(i.id) ? { ...i, ...patch } : i) }
+    const affected = new Set(items.map(i => i.group).filter(Boolean))
+    const remaining = d.items.filter(i => !ids.includes(i.id))
+    for (const unit of unitsFor(remaining)) {
+      if (unit.length === 1 && affected.has(unit[0].group)) {
+        const i = unit[0]
+        remaining[remaining.indexOf(i)] = { ...i, group: undefined, groupLabel: undefined }
+      }
+    }
+    return { ...d, items: remaining }
+  })
+  set(validSelection(design()))
 }
 export function toggleHidden(item: Item) {
   end()

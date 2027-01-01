@@ -135,7 +135,7 @@ async function test(browser, mobile) {
       const card = p.locator(`aside button[data-product="${id}"]`)
       await card.scrollIntoViewIfNeeded()
       await p.waitForFunction(id => {
-        const img = document.querySelector(`aside button[data-product="${id}"] img`)
+        const img = document.querySelector(`aside [data-card="${id}"] img`)
         return img?.complete && img.naturalWidth === 220
       }, id)
       await card.click()
