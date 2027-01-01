@@ -62,9 +62,7 @@
 }
 @media(max-width:820px) and (orientation:portrait){
  :global(aside):has(>.panel){height:auto}
- .panel{flex:none;height:min(calc(var(--app-height)*.57),calc(var(--app-height) - 155px))}
- .panel[data-level="0"]{height:min(264px,calc(var(--app-height) - 150px))}
- .panel[data-level="2"]{height:min(calc(var(--app-height)*.77),calc(var(--app-height) - 138px))}
+ .panel{flex:none;height:var(--object-height);contain:layout paint}
  .grip{height:38px;display:grid;place-items:center;flex:none;touch-action:none}
  .grip span{height:4px;width:46px;background:var(--ink-3);border-radius:4px}
  .panel .tabs{padding-top:0}
@@ -73,13 +71,13 @@
  .cards[data-layout=list] .card{padding-block:4px}
  .cards[data-layout=list] .pic{height:48px}
  .cards[data-layout=list] .meta{gap:0}
- .panel[data-level="0"] .options,.panel[data-level="0"] .quick,:global(html[data-keyboard]) .panel :is(.tabs,.options,.quick){display:none}
+ .panel[data-object-sheet="0"] .options,.panel[data-object-sheet="0"] .quick,:global(html[data-keyboard]) .panel :is(.tabs,.options,.quick){display:none}
  :global(html[data-keyboard]) .panel .tools{padding-top:0}
- :global(html[data-keyboard]) .panel .cards,.panel[data-level="0"] .cards{grid-template-columns:minmax(0,1fr);gap:0}
- :is(.panel[data-level="0"],:global(html[data-keyboard]) .panel) .card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
- :is(.panel[data-level="0"],:global(html[data-keyboard]) .panel) .preview{grid-template-columns:48px minmax(0,1fr);align-items:center}
- :is(.panel[data-level="0"],:global(html[data-keyboard]) .panel) .pic{height:46px}
- :is(.panel[data-level="0"],:global(html[data-keyboard]) .panel) .controls{margin:0}
+ :global(html[data-keyboard]) .panel .cards,.panel[data-object-sheet="0"] .cards{grid-template-columns:minmax(0,1fr);gap:0}
+ :is(.panel[data-object-sheet="0"],:global(html[data-keyboard]) .panel) .card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+ :is(.panel[data-object-sheet="0"],:global(html[data-keyboard]) .panel) .preview{grid-template-columns:48px minmax(0,1fr);align-items:center}
+ :is(.panel[data-object-sheet="0"],:global(html[data-keyboard]) .panel) .pic{height:46px}
+ :is(.panel[data-object-sheet="0"],:global(html[data-keyboard]) .panel) .controls{margin:0}
 }
 @media(max-height:480px) and (orientation:landscape){
  .tools{gap:4px;padding:6px 7px}

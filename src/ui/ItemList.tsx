@@ -42,47 +42,132 @@ import s from './Objects.module.css'
 import menu from './menu.module.css'
 
 let level = 1
-export const ObjectsPanel = memo(function ObjectsPanel() {
-  const project = useStore(v=>v.activeId)
-  const list = useStore(v => v.list),
-    copied = useStore(v => v.copied)
+
+// Only move the sheet while dragging. The catalog and project list keep their React trees.
+function ObjectSheet({ children }: { children: React.ReactNode }) {
   const [height, setHeight] = useState(level)
-  const change = (n: number) => {
-    level = Math.max(0, Math.min(2, n))
-    setHeight(level)
-  }
-  const down = useRef(0),
+  const drag = useRef<
+    { id: number; y: number; start: number; app: HTMLElement; stops: number[]; next: number; time: number } | undefined
+  >(undefined)
+  const active = useRef<HTMLElement | undefined>(undefined)
+  const frame = useRef(0),
     swipe = useRef(false)
+  const change = (n: number) => {
+    level = n
+    setHeight(n)
+  }
+  const cancel = () => {
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    active.current?.style.removeProperty('--drag-height')
+    active.current = undefined
+    drag.current = undefined
+  }
+  useLayoutEffect(() => cancel, [])
+  const measure = (button: HTMLButtonElement) => {
+    const sheet = button.parentElement!,
+      app = sheet.closest<HTMLElement>('[data-panel]')!
+    const h = app.getBoundingClientRect().height
+    return {
+      start: sheet.getBoundingClientRect().height,
+      app,
+      stops: [Math.min(264, h * 0.45), Math.min(h * 0.57, h - 155), Math.min(h * 0.77, h - 138)],
+    }
+  }
+  const settle = (button: HTMLButtonElement, index: number) => {
+    const { app, start, stops } = measure(button)
+    cancel()
+    const distance = stops[index] - start
+    if (Math.abs(distance) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return change(index)
+    active.current = app
+    const begin = performance.now()
+    const tick = (now: number) => {
+      const left = Math.max(0, 1 - Math.max(0, now - begin) / 160)
+      if (!left) {
+        cancel()
+        change(index)
+        return
+      }
+      app.style.setProperty('--drag-height', stops[index] - distance * left ** 3 + 'px')
+      frame.current = requestAnimationFrame(tick)
+    }
+    tick(begin)
+  }
   return (
     <div
       className={s.panel}
-      data-level={height}
+      data-object-sheet={height}
       onFocus={e => {
-        if (e.target.matches('input[type=search]') && matchMedia('(max-width:820px)').matches) change(2)
+        if (e.target.matches('input[type=search]') && matchMedia('(max-width:820px)').matches) {
+          cancel()
+          change(2)
+        }
       }}
     >
       <button
         className={s.grip}
         aria-label={height === 2 ? 'Restrânge obiectele' : 'Extinde obiectele'}
         onPointerDown={e => {
+          if (!e.isPrimary || e.button !== 0) return
+          const bounds = measure(e.currentTarget)
+          cancel()
+          active.current = bounds.app
+          bounds.app.style.setProperty('--drag-height', bounds.start + 'px')
           swipe.current = false
-          down.current = e.clientY
+          drag.current = { ...bounds, id: e.pointerId, y: e.clientY, next: bounds.start, time: e.timeStamp }
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
+        onPointerMove={e => {
+          const d = drag.current
+          if (!d || e.pointerId !== d.id) return
+          const delta = d.y - e.clientY
+          if (!swipe.current && Math.abs(delta) < 5) return
+          swipe.current = true
+          d.next = Math.max(d.stops[0], Math.min(d.stops[2], d.start + delta))
+          if (!frame.current)
+            frame.current = requestAnimationFrame(() => {
+              frame.current = 0
+              d.app.style.setProperty('--drag-height', Math.round(d.next) + 'px')
+            })
+        }}
         onPointerUp={e => {
-          const delta = down.current - e.clientY
-          if (Math.abs(delta) > 20) {
+          const d = drag.current
+          if (!d || d.id !== e.pointerId) return
+          const delta = d.y - e.clientY
+          if (swipe.current || Math.abs(delta) > 20) {
             swipe.current = true
-            change(height + Math.sign(delta) * (Math.abs(delta) > 110 ? 2 : 1))
+            const target = d.start + delta
+            const nearest = d.stops.reduce(
+              (best, n, index) => (Math.abs(n - target) < Math.abs(d.stops[best] - target) ? index : best),
+              height,
+            )
+            const flick = Math.abs(delta) > 20 && e.timeStamp - d.time < 220
+            return settle(e.currentTarget, flick && nearest === height ? Math.max(0, Math.min(2, height + Math.sign(delta))) : nearest)
           }
+          cancel()
+        }}
+        onPointerCancel={cancel}
+        onLostPointerCapture={() => {
+          if (drag.current) cancel()
         }}
         onClick={e => {
-          if (!swipe.current || !e.detail) change((height + 1) % 3)
+          if (!swipe.current || !e.detail) settle(e.currentTarget, (height + 1) % 3)
           swipe.current = false
         }}
       >
         <span />
       </button>
+      {children}
+    </div>
+  )
+}
+
+export const ObjectsPanel = memo(function ObjectsPanel() {
+  const project = useStore(v => v.activeId)
+  const list = useStore(v => v.list),
+    copied = useStore(v => v.copied)
+  return (
+    <ObjectSheet>
       <div className={cx(w.pair, w.tabs, s.tabs)} data-paste={!!copied || undefined}>
         <Btn
           tone="soft"
@@ -106,15 +191,17 @@ export const ObjectsPanel = memo(function ObjectsPanel() {
         )}
       </div>
       {list ? <ItemList key={project} project={project} /> : <CatalogPanel />}
-    </div>
+    </ObjectSheet>
   )
 })
 
 // The phone unmounts the list when the inspector takes its place.
-const listState = new Map<string, { q:string; filter:string; top:number; rooms:Map<string,boolean> }>()
-function ItemList({project}:{project:string}) {
-  const [memory] = useState(()=>listState.get(project) ?? {q:'',filter:'',top:0,rooms:new Map<string,boolean>()})
-  useEffect(()=>{listState.set(project,memory)},[project,memory])
+const listState = new Map<string, { q: string; filter: string; top: number; rooms: Map<string, boolean> }>()
+function ItemList({ project }: { project: string }) {
+  const [memory] = useState(() => listState.get(project) ?? { q: '', filter: '', top: 0, rooms: new Map<string, boolean>() })
+  useEffect(() => {
+    listState.set(project, memory)
+  }, [project, memory])
   const items = useSidebarItems(),
     house = useHouse(),
     room = useStore(v => v.room)

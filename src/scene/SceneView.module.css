@@ -1,4 +1,8 @@
 .wrap { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 20%, #fbfafd, #e4e1ec); touch-action: none; }
+/* Keep the same WebGL drawing buffer while the pane crops around its centre. */
+@media(max-width:820px) and (orientation:portrait){
+  .wrap {--crop:calc(var(--object-height, 0px) * var(--pane-share, 1));top:calc(var(--crop) * -0.5);bottom:auto;height:calc(100% + var(--crop))}
+}
 .wrap[data-walking] { background: linear-gradient(#a9cbe6, #e9f1f5 52%, #c5cdbd 53%, #aab59f); }
 .wrap canvas { display: block; touch-action: none; }
 .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -10,7 +14,7 @@
 .labels i { position: absolute; left: 0; top: 0; border-radius: 50%; border: 3px solid #fff; background: rgb(91 59 181 / .38); box-shadow: 0 0 0 1.5px rgb(91 59 181 / .75); pointer-events: none; }
 .wait { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--ink-2); background: var(--sheet); }
 .loading { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; margin: 0; padding: 7px 14px; border-radius: 99px; background: rgb(43 34 56 / .8); color: #fff; font-size: 13px; pointer-events: none; }
-@media (max-width: 820px) { .loading { bottom: auto; top: 64px; } }
+@media (max-width: 820px) { .loading { bottom: auto; top: calc(64px + var(--crop, 0px) * .5); } }
 
 .labels button[data-axis] { border-color: var(--axis); color: var(--axis); font-size: 15px; }
 .labels button[data-axis]:hover { background:var(--axis); color:white; }

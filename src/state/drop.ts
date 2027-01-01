@@ -16,6 +16,9 @@ export function viewCenter(product: Product, scene: boolean) {
 export function dropPoint(x: number, y: number, product:Product) {
   for (const { el, at } of targets) {
     const r = el.getBoundingClientRect()
+    // A mobile sheet can clip the canvas without resizing its drawing buffer.
+    const pane = el.closest('section')?.getBoundingClientRect()
+    if (pane && (y < pane.top || y > pane.bottom)) continue
     if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return at(x, y, product)
   }
   return null

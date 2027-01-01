@@ -26,7 +26,7 @@ const stacked = matchMedia('(max-width: 820px) and (orientation: portrait)'), ra
  * their size on screen and the drawer only covers part of the view instead of zooming it.
  */
 function share(size: { width: number; height: number }) {
-  if (!stacked.matches || !size.height) return 1
+  if (!stacked.matches || !size.height || document.querySelector('[data-object-sheet]')) return 1
   const drawer = document.querySelector<HTMLElement>('[data-drawer]')?.offsetHeight ?? 0, half = document.querySelector('[data-stage=split]') ? 2 : 1
   return size.height / (size.height + drawer / half)
 }

@@ -29,6 +29,45 @@ for (const mobile of [false, true]) {
     await click('Obiecte')
     const panel = p.getByRole('complementary', { name: 'Obiecte', exact: true }),
       input = panel.getByRole('searchbox')
+    if (mobile) {
+      await hit(p.getByRole('radio', { name: '3D', exact: true }))
+      const canvas = p.locator('main canvas').first()
+      await canvas.waitFor()
+      await p.getByText('Se pregătește vederea 3D…').waitFor({ state: 'hidden' })
+      const grip = panel.getByRole('button', { name: /obiectele$/ }).first()
+      const buffer = () => canvas.evaluate(el => [el.width, el.height])
+      const initial = await buffer()
+      const start = await grip.boundingBox()
+      await p.mouse.move(start.x + 40, start.y + 15)
+      await p.mouse.down()
+      await p.mouse.move(start.x + 40, start.y + 65)
+      await grip.dispatchEvent('pointercancel')
+      await p.mouse.up()
+      assert.equal((await grip.boundingBox()).y, start.y)
+      for (const [dy, level] of [
+        [-130, 2],
+        [155, 1],
+      ]) {
+        const { x, y } = await grip.boundingBox()
+        await p.mouse.move(x + 40, y + 15)
+        await p.mouse.down()
+        await p.mouse.move(x + 40, y + 15 + dy)
+        await p.waitForFunction(
+          ({ y, dy }) => Math.abs(document.querySelector('[data-object-sheet]').getBoundingClientRect().top - y - dy) < 2,
+          { y, dy },
+        )
+        assert.deepEqual(await buffer(), initial)
+        await p.mouse.up()
+        await p.waitForFunction(
+          level =>
+            document.querySelector('[data-object-sheet]').dataset.objectSheet === String(level) &&
+            !document.querySelector('[data-panel]').style.getPropertyValue('--drag-height'),
+          level,
+        )
+        assert.deepEqual(await buffer(), initial)
+      }
+      await hit(p.getByRole('radio', { name: 'Plan', exact: true }))
+    }
     const scroll = () =>
       panel
         .locator('[data-card]')
