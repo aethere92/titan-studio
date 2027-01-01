@@ -1,0 +1,9 @@
+.body,.body label {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font-size:14px}
+.body label {font-weight:600;gap:5px}
+.body input {min-width:0;width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;font-size:16px;min-height:44px}
+.body button {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.body p {line-height:1.45;color:var(--ink-2)}
+.body [role=alert] {color:var(--danger)}
+.stage {background:radial-gradient(white,#e9e5f2);height:clamp(150px,30dvh,260px);border-radius:12px;overflow:hidden;touch-action:none;cursor:grab}
+
+.localRow {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}

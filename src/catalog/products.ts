@@ -24,6 +24,7 @@ export interface Product {
   slide?: boolean; mirror?: boolean; bed?: boolean
   /** File in public/models. The simple shape stands in until it has loaded. */
   model?: string
+  thumbnail?: string
   /** The model is drawn mirrored left to right. */
   flip?: boolean
   /** Part of the shared picture shown on a monitor. */
@@ -195,7 +196,18 @@ export const equipment: Product[] = [
 const owned: Product[] = [{ id: 'washer-lg', name: 'LG F4DV709S1E', kind: 'washer', cat: 'Baie', type: 'Electrocasnice', w: 600, d: 565, h: 850, color: palette.white, brand: 'LG', url: 'https://www.lg.com/ro/masini-de-spalat/lg-f4dv709s1e' }]
 export const products: Product[] = [...owned, ...equipment, ...modelled, ...generic, ...branded]
 const byId = new Map(products.map((p) => [p.id, p]))
-export const productById = (id: string) => byId.get(id)
+export const customId = (id: string) => /^custom-[a-z0-9-]{8,60}$/.test(id)
+export function customProduct(id:string, name:string, w:number, d:number, h:number):Product {
+  return {id, name, model:id, kind:'block', cat:'Decor', type:'GLB', color:'#b6adca', w,d,h}
+}
+const custom = new Map<string,Product>()
+export function registerModels(models:Product[]) {
+  custom.clear()
+  for (const p of models) if (customId(p.id)) custom.set(p.id,p)
+}
+// Keep the saved dimensions even while offline or before the library has loaded.
+export const productById = (id: string) => byId.get(id) ?? custom.get(id) ??
+  (customId(id) ? customProduct(id,'Obiect GLB',500,500,500) : undefined)
 export const isFlat = (p: Product) => p.kind === 'rug' || p.kind === 'roundrug'
 /** Kinds that belong in the middle of a room instead of against a wall. */
 export const isFree = (p: Product) =>

@@ -4,6 +4,15 @@ import type { Point } from '../model/types'
 type Resolver = (clientX: number, clientY: number, product: Product) => (Point & {rot?:number}) | null
 const targets = new Set<{ el: HTMLElement; at: Resolver }>()
 export function registerDrop(el: HTMLElement, at: Resolver) { const t = { el, at }; targets.add(t); return () => { targets.delete(t) } }
+// A catalog click uses the same camera projection as a drag to the centre.
+export function viewCenter(product: Product, scene: boolean) {
+  for (const { el, at } of targets) {
+    if ((el instanceof SVGElement) === scene) continue
+    const r = el.getBoundingClientRect()
+    if (r.width && r.height) return at(r.left + r.width / 2, r.top + r.height / 2, product)
+  }
+  return null
+}
 export function dropPoint(x: number, y: number, product:Product) {
   for (const { el, at } of targets) {
     const r = el.getBoundingClientRect()

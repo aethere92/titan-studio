@@ -1,3 +1,4 @@
+import { refreshLibrary } from '../cloud/library'
 import { Login } from './Login'
 import { Projects } from './Projects'
 import { disconnect, useWorkspace,showEditor } from '../cloud/sync'
@@ -38,6 +39,14 @@ const tabs: { id: Exclude<Panel, null>; label: string; icon: typeof Ruler }[] = 
 export function App() {
   const screen=useWorkspace(s=>s.screen)
   const user=useWorkspace(s=>s.user)
+  useEffect(()=>{
+    const refresh=()=>void refreshLibrary(user?.id)
+    refresh()
+    window.addEventListener('focus',refresh)
+    window.addEventListener('online',refresh)
+    const timer=user && setInterval(()=>{if(!document.hidden)refresh()},60000)
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener('online',refresh)}
+  },[user?.id])
   useEffect(()=>{
     const open=()=>{if(linkCode(location.hash) && useWorkspace.getState().screen==='dashboard')showEditor()}
     addEventListener('hashchange',open)

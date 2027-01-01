@@ -96,6 +96,7 @@ export function OrbitRig() {
 
 export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstacles> }) {
   const { camera, gl, invalidate } = useThree(), size = useThree((v) => v.size)
+  const looking = useRef(false), lookTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const keys = useRef(new Set<string>()), mark = useRef<HTMLElement>(null)
   const part = useMemo(() => share(size), [size]), tall = size.width * part < size.height
   const initialFov = useRef(cameras.fov)
@@ -113,8 +114,18 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
     const el = gl.domElement; let last: { id: number; x: number; y: number } | null = null
     /** Any deliberate input takes over from walking to a clicked point. */
     const stop = () => { if (useWalker.getState().path.length) useWalker.setState({ path: [] }) }
-    const look = (dx: number, dy: number, k = 1) => { const f = (lens.fov / 68) * k; useWalker.setState((w) => ({ yaw: w.yaw - dx * 0.0042 * f, pitch: clamp(w.pitch - dy * 0.0036 * f, -1.35, 1.25) })) }
-    const reset = () => { keys.current.clear(); last = null }
+    const look = (dx: number, dy: number, k = 1) => {
+      if (!dx && !dy) return
+      looking.current=true
+      clearTimeout(lookTimer.current)
+      lookTimer.current=setTimeout(()=>{looking.current=false;invalidate()},90)
+      const f = (lens.fov / 68) * k; useWalker.setState((w) => ({ yaw: w.yaw - dx * 0.0042 * f, pitch: clamp(w.pitch - dy * 0.0036 * f, -1.35, 1.25) })) }
+    const stopLooking = () => {
+      clearTimeout(lookTimer.current)
+      looking.current = false
+      invalidate()
+    }
+    const reset = () => { keys.current.clear(); last = null; stopLooking() }
     const down = (e: PointerEvent) => {
       stop(); hover.at = null
       if (last || held.id === e.pointerId || document.pointerLockElement) return
@@ -128,7 +139,7 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
       // A mouse steers the head; a finger holds the picture.
       if (e.pointerType === 'mouse') look(dx, dy); else look(-dx, -dy)
     }
-    const up = (e: PointerEvent) => { if (last?.id === e.pointerId) last = null }
+    const up = (e: PointerEvent) => { if (last?.id === e.pointerId) { last = null; stopLooking() } }
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       if (wheelKind(e) !== 'pad') return zoom(zoomFactor(e))
@@ -155,7 +166,7 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
       [window, 'contextmenu', reset], [window, 'blur', reset], [document, 'visibilitychange', reset], [document, 'pointerlockchange', reset],
     ]
     for (const [t, n, f, o] of all) t.addEventListener(n, f, o)
-    return () => { removePinch(); off(); for (const [t, n, f] of all) t.removeEventListener(n, f); if (document.pointerLockElement === el) document.exitPointerLock() }
+    return () => { clearTimeout(lookTimer.current); looking.current=false; delete el.dataset.moving; delete el.dataset.locked; removePinch(); off(); for (const [t, n, f] of all) t.removeEventListener(n, f); if (document.pointerLockElement === el) document.exitPointerLock() }
   }, [gl, invalidate])
   const v = useRef(new T.Vector3())
   useFrame((_, raw) => {
@@ -177,7 +188,12 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
     cam.position.set(x / 1000, z / 1000, y / 1000); cam.rotation.set(w.pitch, yaw + Math.PI, 0)
     const fov = narrow(lens.fov, part); if (Math.abs(cam.fov - fov) > 0.001) { cam.fov = fov; cam.updateProjectionMatrix() }
     cam.updateMatrixWorld()
-    const el = mark.current, at = path.length ? path[path.length - 1] : hover.at
+    const moving = x !== w.x || y !== w.y || z !== w.z || yaw !== w.yaw || looking.current
+    // Pointer lock hides the system cursor, so show the same marker at rest.
+    const locked = document.pointerLockElement === gl.domElement
+    if (locked !== gl.domElement.hasAttribute('data-locked')) gl.domElement.toggleAttribute('data-locked', locked)
+    if (moving !== gl.domElement.hasAttribute('data-moving')) gl.domElement.toggleAttribute('data-moving',moving)
+    const el = mark.current, at = moving ? null : hover.at
     if (el) {
       el.style.display = at ? '' : 'none'
       if (at) {
@@ -188,7 +204,6 @@ export function WalkRig({ obstacles }: { obstacles: ReturnType<typeof walkObstac
         el.style.transform = `translate(${c[0]}px,${c[1]}px) translate(-50%,-50%)`
       }
     }
-    gl.domElement.style.cursor = hover.at ? 'pointer' : ''
     if (turn || f || r || rise || path.length) invalidate()
   })
   return null

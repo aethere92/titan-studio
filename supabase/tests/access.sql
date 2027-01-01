@@ -10,10 +10,20 @@ set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
 do $$
 declare pid uuid; obj jsonb;
 begin
+  perform public.titan_publish('custom-roomtest','Living','{"kind":"room","room":"living","items":[]}');
+  perform public.titan_publish('custom-modeltest','Scaun','{"kind":"model","w":500,"d":400,"h":800}',
+    encode(decode('676c544602000000'||repeat('00',20),'hex'),'base64'));
+  if public.titan_library()->>'publish' <> 'true' then raise exception 'missing publish access'; end if;
   select id into pid from public.titan_save(null,0,'{"name":"Private","item:desk":{"x":4}}');
   if (select count(*) from public.titan_projects where id=pid) <> 1 then raise exception 'missing project'; end if;
   perform public.titan_members(pid,'editor@example.invalid');
   perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+  if public.titan_library()->>'publish' <> 'false' or public.titan_model('custom-modeltest') is null
+    or not (public.titan_library()->'entries' @> '[{"id":"custom-roomtest"}]'::jsonb) then raise exception 'reader access'; end if;
+  begin
+    perform public.titan_publish('custom-deniedtest','Living','{"kind":"room","room":"living","items":[]}');
+    raise exception 'reader published';
+  exception when insufficient_privilege then null; end;
   begin
     perform public.titan_save(null,0,'{"name":"Unlisted"}');
     raise exception 'unlisted account created project';
@@ -75,6 +85,10 @@ begin
   if exists(select from public.titan_projects where id=pid) then raise exception 'purge failed'; end if;
 end $$;
 set local role anon;
+do $$ begin
+  perform public.titan_library();
+  raise exception 'anonymous library access';
+exception when insufficient_privilege then null; end $$;
 do $$ begin
   perform public.titan_save(null,0,'{"name":"Anonymous"}');
   raise exception 'anonymous access';

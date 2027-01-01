@@ -1,3 +1,4 @@
+import { privateModel } from './library'
 import { restoreWorkspace } from '../state/session'
 import { create } from 'zustand'
 import { end, enterCloud, leaveCloud, receiveCloud, toast, useStore } from '../state/store'
@@ -289,6 +290,8 @@ export function retrySync() {
 export async function createProject(source: Variant, name: string) {
   const user = useWorkspace.getState().user
   if (!user || editor) throw new Error('No active account')
+  if(source.layouts.some(l=>[l.data,...l.history.filter(r=>r.name).map(r=>r.data)].some(d=>d.items.some(i=>privateModel(i.product)))))
+    throw new Error('Publică mai întâi obiectele GLB locale din proiect.')
   const data = serialize({ ...source, name: name.trim().slice(0, 60) })
   deserialize('copy', data)
   const project = await api.save(null, 0, data)

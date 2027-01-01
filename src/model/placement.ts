@@ -1,4 +1,4 @@
-import { portable, surfaceSlots, worktop } from './editor'
+import { fitTop, portable, surfaceSlots, topZ, worktop } from './editor'
 import { footprint, isFlat, isFree, productById, type Product } from '../catalog/products'
 import { aabb, itemBounds, overlaps, placeRect, rectPoly, type Poly } from './geometry'
 import { openingRect, roomAt } from './house'
@@ -149,6 +149,67 @@ function* spots(p: Product, r: Room): Generator<Placed> {
     }
   }
 }
+// The centre ray often crosses the floor far beyond a wall at eye level.
+// Keep the target along the viewing direction, inside the visitor's room.
+export function lookPoint(house: House, eye: Point & { yaw: number; pitch: number; z: number }, fly: boolean) {
+  const here = roomAt(house, eye.x, eye.y)
+  const dx = -Math.sin(eye.yaw), dy = Math.cos(eye.yaw)
+  const floor = eye.pitch < -0.01 ? eye.z / Math.tan(-eye.pitch) : Infinity
+  let distance = Number.isFinite(floor) ? floor : 1800
+  if (here && (!fly || eye.z <= house.ceiling)) {
+    const edge = (at: number, dir: number, lo: number, size: number) =>
+      Math.abs(dir) < 1e-8 ? Infinity : ((dir > 0 ? lo + size : lo) - at) / dir
+    distance = Math.min(distance,  eye.pitch > -0.25 ? 1800 : Infinity,
+      edge(eye.x, dx, here.x, here.w), edge(eye.y, dy, here.y, here.d))
+  }
+  const point = { x: eye.x + dx * distance, y: eye.y + dy * distance }
+  const aimed = roomAt(house, point.x, point.y)
+  const room = fly && eye.z > house.ceiling ? aimed ?? here : here ?? aimed
+  return { point, room }
+}
+
+export function insideRoom(aim: Point, room: Room, w: number, d: number) {
+  const clamp = (v: number, a: number, span: number, size: number) =>
+    size >= span ? a + span/2 : Math.max(a+size/2, Math.min(Math.round(v), a+span-size/2))
+  return {x: clamp(aim.x, room.x, room.w, w), y: clamp(aim.y, room.y, room.d, d)}
+}
+
+/** Prefer the aimed point, then nearby clear positions in the same room. */
+export function placeNear(p: Product, room: Room, house: House, items: Item[], aim: Point) {
+  const base = newItem(p)
+  const distance = (v: Point) => Math.hypot(v.x - aim.x, v.y - aim.y)
+  if (portable(base)) {
+    const surfaces: Placed[] = []
+    for (const b of items) {
+      if (!worktop(b) || roomAt(house, b.x, b.y)?.id !== room.id) continue
+      const exact = fitTop({ ...base, x: aim.x, y: aim.y, rot: b.rot, z: topZ(base, b) }, b)
+      if (exact) surfaces.push(exact)
+      surfaces.push(...surfaceSlots(base, b))
+    }
+    const hit = surfaces.sort((a,b) => distance(a) - distance(b)).find(v => !issues(v,house,items).length)
+    if (hit) return hit
+    base.z = 0
+  }
+  const rot = orient(p, aim, house)
+  const options = [rot, (rot + 90) % 360].flatMap(angle => {
+    const [w,d] = angle % 180 ? [p.d,p.w] : [p.w,p.d]
+    if (w > room.w || d > room.d) return []
+    const {x,y} = insideRoom(aim, room, w, d)
+    const result = [{...base,x,y,rot:angle}]
+    for (let radius=150;radius<=1500;radius+=150) {
+      for (let step=0;step<12;step++) {
+        const a = step * Math.PI / 6
+        const nx = Math.round(x + radius*Math.cos(a)), ny = Math.round(y + radius*Math.sin(a))
+        if (nx >= room.x+w/2 && nx <= room.x+room.w-w/2 && ny >= room.y+d/2 && ny <= room.y+room.d-d/2)
+          result.push({...base,x:nx,y:ny,rot:angle})
+      }
+    }
+    return result
+  })
+  return options.sort((a,b)=>distance(a)-distance(b)).find(v=>!issues(v,house,items).length)
+    ?? autoPlace(p,room,house,items)
+}
+
 /** First free position in a room, keeping doors usable and windows uncovered when possible. */
 export function autoPlace(p: Product, room: Room, house: House, items: Item[]): Placed | null {
   const candidate = newItem(p)

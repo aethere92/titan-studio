@@ -44,7 +44,7 @@ export class ApiError extends Error {
   }
 }
 
-async function rpc<T>(name: string, params: Records): Promise<T> {
+export async function rpc<T>(name: string, params: Records): Promise<T> {
   const { data, error } = await client!.rpc('titan_' + name, params)
   if (error) throw new ApiError(error.code, error.message)
   return data as T
@@ -75,6 +75,7 @@ export function message(e: unknown) {
   if (msg.includes('Invalid login') || msg.includes('Email not confirmed')) return 'Verifică adresa, parola și confirmarea contului.'
   if (msg.includes('too_large') || msg.includes('invalid_patch')) return 'Configurația este prea mare pentru sincronizare.'
   if (e instanceof ApiError && e.code === '42501') return 'Nu mai ai acces la acest proiect.'
+  if (msg.startsWith('Publică mai întâi')) return msg
   if (msg.includes('Configurația din cloud')) return msg
   return 'Conexiunea cu proiectul a eșuat. Verifică internetul și încearcă din nou.'
 }

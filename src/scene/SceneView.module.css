@@ -17,3 +17,13 @@
 .labels button[data-axis]::before, .labels button[data-axis]::after { content:''; position:absolute; background:var(--axis); }
 .labels button[data-axis]::before { width:48px; height:4px; right:100%; }
 .labels button[data-axis]::after { width:16px; height:18px; left:100%; clip-path:polygon(0 0,100% 50%,0 100%); }
+
+@media (pointer:fine) {
+  .wrap canvas {cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='8' fill='%236a45c9' fill-opacity='.78' stroke='white' stroke-width='2'/%3E%3Ccircle cx='12' cy='12' r='2' fill='white'/%3E%3C/svg%3E") 12 12,crosshair}
+  .wrap canvas[data-moving] {cursor:none}
+  .wrap:has(canvas[data-locked]:not([data-moving]))::after {
+    content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);pointer-events:none;
+    width:18px;height:18px;border:2px solid white;border-radius:50%;
+    background:radial-gradient(circle,white 2px,#6a45c9c7 2px);
+  }
+}

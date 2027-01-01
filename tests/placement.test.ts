@@ -5,7 +5,7 @@ import { setups, withSetup } from '../src/state/setups'
 import { exampleDesign } from '../src/state/seed'
 import { parts } from '../src/catalog/parts'
 import { buildHouse, roomById } from '../src/model/house'
-import { autoPlace, gaps, issues, newItem, snap } from '../src/model/placement'
+import { autoPlace, gaps, issues, lookPoint, newItem, placeNear, snap } from '../src/model/placement'
 import { canStand, clearance, follow, route, stepBy, walkObstacles } from '../src/model/walk'
 import type { Item } from '../src/model/types'
 
@@ -108,4 +108,36 @@ it('a partial walking step consumes the frame even when its size rounds down to 
   expect(follow(start, path, Number.MIN_VALUE, [])).toEqual({ at: start, path })
   expect(follow(start, path, 100, [])).toEqual({ at: path[0], path: [path[1]] })
   expect(follow(start, path, 125, [])).toEqual({ at: { x: 100, y: 25 }, path: [path[1]] })
+})
+
+describe('adăugare în direcția privirii', () => {
+  const eye = { x: 5200, y: 1700, z: 1600, pitch: -Math.PI / 4, yaw: 0 }
+  const room = roomById(h, 'living')
+  it('urmărește privirea și se oprește la peretele camerei', () => {
+    expect(lookPoint(h, eye, false).point.y).toBeCloseTo(3300)
+    const left = lookPoint(h, { ...eye, yaw: Math.PI / 2, pitch: 0 }, false)
+    expect(left.room?.id).toBe('living')
+    expect(left.point.x).toBeCloseTo(room.x)
+    const hit = placeNear(productById('arm')!, room, h, [], left.point)!
+    expect(hit.x).toBeGreaterThan(room.x)
+    expect(issues(hit,h,[])).toEqual([])
+  })
+  it('păstrează ținta liberă și ocolește o piesă existentă', () => {
+    const target = { x: 5100, y: 3300 }
+    const p = productById('arm')!
+    const first = placeNear(p,room,h,[],target)!
+    expect(first).toMatchObject(target)
+    const items = [{...first,id:'a'}]
+    const next = placeNear(p,room,h,items,target)!
+    expect(issues(next,h,items)).toEqual([])
+    expect(Math.hypot(next.x-target.x,next.y-target.y)).toBeLessThan(1500)
+  })
+  it('în zbor deasupra pereților țintește camera de sub privire', () => {
+    const bedroom = roomById(h,'dormitor')
+    const point = {x:bedroom.x+bedroom.w/2,y:bedroom.y+bedroom.d/2}
+    const z = h.ceiling+800
+    const gaze = lookPoint(h,{x:5200,y:point.y,z,yaw:Math.PI/2,pitch:-Math.atan(z/(5200-point.x))},true)
+    expect(gaze.room?.id).toBe('dormitor')
+    expect(gaze.point.x).toBeCloseTo(point.x)
+  })
 })

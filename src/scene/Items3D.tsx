@@ -2,7 +2,8 @@ import { MoveAxes } from './MoveAxes'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
-import { footprint, isFlat, productById } from '../catalog/products'
+import { useLibrary } from '../cloud/library'
+import { customId, footprint, isFlat, productById } from '../catalog/products'
 import { gaps, issues } from '../model/placement'
 import type { Item, Point } from '../model/types'
 import { cm } from '../model/units'
@@ -15,9 +16,10 @@ import { software } from './quality'
 const box = new T.BoxGeometry(1, 1, 1), none = () => null
 /** Pointer tests use the footprint, never the detailed model: cheap, and easy to hit. */
 export const Item3D = memo(function Item3D({ item, walking, onGrab }: { item: Item; walking: boolean; onGrab: (e: ThreeEvent<PointerEvent>, i: Item) => void }) {
-  const p = productById(item.product), model = p?.model
+  const custom = useLibrary(s => customId(item.product) ? s.models.find(p=>p.id===item.product) : undefined)
+  const p = productById(item.product), model = customId(item.product) ? custom?.model : p?.model
   const source = useModels((m) => (model ? m.ready[model] : undefined))
-  useEffect(() => { if (model && !software) request(model) }, [model])
+  useEffect(() => { if (model && (!software || customId(model))) request(model) }, [model])
   const detailed = useMemo(() => { const g = source?.clone(); g?.traverse((o) => { o.raycast = none }); return g }, [source])
   if (!p) return null
   const flat = isFlat(p), passes = () => {

@@ -16,6 +16,16 @@ npm run thumbs     # reface imaginile din catalog după schimbarea produselor sa
 
 Folosește Node.js 24. Pe un calculator nou, clonează proiectul cu `git clone https://github.com/aethere92/titan-studio.git` și intră în folderul `titan-studio` înainte de comenzile de mai sus.
 
+## Biblioteca de obiecte și șabloane
+
+În **Obiecte → + GLB**, selectează un model static GLB 2.0 cu texturi incluse, simplu sau comprimat cu Meshopt. Limita este de 8 MiB și 300.000 de triunghiuri. Rotește modelul pentru a-l verifica și a alege miniatura, apoi reglează scara. Baza trebuie să aibă între 1 și 800 cm pe fiecare latură, iar înălțimea cel mult 500 cm. Verificarea vizuală este o etapă din interfață, fără aprobare umană separată pe server.
+
+**Salvează local și adaugă** plasează obiectul într-un proiect local. Importurile private rămân în IndexedDB în browserul respectiv, inclusiv după deconectare. Într-un proiect cloud le poți salva pe dispozitiv, dar pentru plasare trebuie întâi publicate. Le poți redeschide din **+ GLB**. Linkurile și proiectele păstrează referința, nu includ fișierul. Când modelul lipsește, apare volumul simplificat.
+
+**Publică pentru toți** adaugă modelul și miniatura în catalog. În **Amenajări → Inspirație → Publică**, șablonul include obiectele camerei active, inclusiv cele ascunse, finisajele și cotele planului pentru adaptarea la alte dimensiuni. Șabloanele apar automat ca opțiuni pentru toate conturile, fără a înlocui camerele proiectelor. Publicările sunt copii fixe. Nu există încă retragere din interfață.
+
+Aplică migrarea `20270101000200_shared_library.sql` după migrările anterioare. Conturile din `titan.creators` pot publica, iar toate conturile autentificate pot citi biblioteca. Lista se actualizează la conectare, la revenirea în fereastră, la reconectare și o dată pe minut cât timp fila e vizibilă. Fișierele GLB se descarcă la cerere. Testele `npm run test:library` folosesc date simulate, iar `supabase/tests/access.sql` verifică separat permisiunile.
+
 ## Proiecte comune în Supabase
 
 Integrarea este opțională. Pentru o instalare nouă, aplică în ordine fișierele din `supabase/migrations/` într-un proiect Supabase dedicat. Creează conturile confirmate din Authentication. Pentru fiecare persoană care poate crea proiecte, rulează în SQL Editor, înlocuind UUID-ul cu cel din Authentication.

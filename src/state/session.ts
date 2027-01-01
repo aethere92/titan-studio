@@ -16,7 +16,7 @@ interface Cameras {
   fov?: number
 }
 export const cameras: Cameras = {}
-export interface CatalogFilters { q: string; cat: Category | null; fits: boolean; limit: number; top: number }
+export interface CatalogFilters { q: string; cat: Category | 'device' | null; fits: boolean; limit: number; top: number }
 export const filters: { catalog?: CatalogFilters; replacement?: CatalogFilters } = {}
 
 // Only durable tools and preferences. Never resume a pointer gesture or a route.
@@ -97,7 +97,7 @@ function restore() {
   }
   for (const mode of ['catalog', 'replacement'] as const) {
     const value = saved.filters?.[mode]
-    if (value && (!value.cat || categories.includes(value.cat))) filters[mode] = value
+    if (value && (!value.cat || value.cat === 'device' || categories.includes(value.cat))) filters[mode] = value
   }
   if (pose && [pose.x, pose.y, pose.z, pose.yaw, pose.pitch].every(Number.isFinite)) {
     useWalker.setState({ ...pose, path: [] })

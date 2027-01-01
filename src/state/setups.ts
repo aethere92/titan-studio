@@ -17,6 +17,7 @@ export interface Setup {
   /** Rooms whose furniture it replaces, when more than its own. */
   covers?: RoomId[]
   japandi?: boolean
+  originalHouse?: Design['house']
   rows: Seed[]
   finish?: Partial<Record<RoomId, Partial<Finish>>>
 }
@@ -156,9 +157,9 @@ const rest: Setup[] = [
 export const setups: Setup[] = [...living, ...bedroom, ...kitchen, ...bathroom, ...rest]
 export const setupById = (id: string) => setups.find((s) => s.id === id)!
 
-const drawn = getHouse({})
+const defaultHouse = getHouse({})
 /** Keeps each piece at the same distance from its nearest walls when the real room measures differently from the drawing. */
-function fitted(rows: Item[], house: House): Item[] {
+function fitted(rows: Item[], house: House, drawn = defaultHouse): Item[] {
   if (house === drawn) return rows
   return rows.map((i) => {
     const r = roomAt(drawn, i.x, i.y); if (!r) return i
@@ -166,7 +167,7 @@ function fitted(rows: Item[], house: House): Item[] {
     return { ...i, x: at(i.x, r.x, r.w, q.x, q.w), y: at(i.y, r.y, r.d, q.y, q.d) }
   })
 }
-export const setupItems = (s: Setup, house: House) => fitted(place(s.rows), house)
+export const setupItems = (s: Setup, house: House) => fitted(place(s.rows), house, s.originalHouse && getHouse(s.originalHouse))
 /** The design with one room rearranged. Everything outside the rooms it covers stays as it was. */
 export function withSetup(d: Design, s: Setup): Design {
   const house = getHouse(d.house), own = covers(s), finishes = { ...d.finishes }
