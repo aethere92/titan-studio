@@ -1,3 +1,4 @@
+import { burnerCenter, config, counters, cutout, faceColor, stoneColor, type Kitchen } from './kitchen'
 import { chaiseWidth, type Product } from './products'
 
 /** Simple solid, in mm, relative to the item's centre. y is depth (negative = back), z is height. */
@@ -29,7 +30,7 @@ const isWood = (hex: string) => { const n = parseInt(hex.slice(1), 16), r = n >>
 const soft = new Set(['sofa', 'corner', 'armchair', 'rug', 'roundrug'])
 
 /** One description drives the 2D symbol, the 3D model and the catalog picture. */
-export function parts(p: Product, size: { w: number; d: number; h: number } = p, color = p.color): Part[] {
+export function parts(p: Product, size: { w: number; d: number; h: number; kitchen?: Kitchen } = p, color = p.color): Part[] {
   const { w, d, h } = size
   const out: Part[] = []
   // x0/y0 are measured from the back-left corner.
@@ -39,6 +40,27 @@ export function parts(p: Product, size: { w: number; d: number; h: number } = p,
   }
   const box = (x: number, y: number, z: number, pw: number, pd: number, ph: number, c?: string, o?: Partial<Part>) => at('box', x, y, z, pw, pd, ph, c, o)
   const cyl = (x: number, y: number, z: number, pw: number, pd: number, ph: number, c?: string, o?: Partial<Part>) => at('cyl', x, y, z, pw, pd, ph, c, o)
+  if (p.kind === 'culinary' || size.kitchen) {
+    const o = config(p.id,size.kitchen), front = faceColor(o.front,color)
+    const counter = counters.includes(p.id), t = counter ? Math.min(h/2,+o.thickness) : 0
+    const round = ['k-opal','k-spot','k-rattan','k-mushroom','k-ivy','k-herbs','k-olive','k-bowls','k-pot'].includes(p.id)
+    if (round) cyl(0,0,0,w,d,h,color)
+    else box(0,0,0,w,d,h-t,p.id==='k-splash'?stoneColor(o.top):front)
+    if (counter) box(0,0,h-t,w,d,t,stoneColor(o.top),{m:'stone'})
+    const hole=p.id==='k-hob'?{w,d}:cutout(w,d,o.insert),left=(w-hole.w)/2,back=(d-hole.d)/2
+    if (o.insert === 'sink') {
+      for(let j=0;j<+o.count;j++)box(left+hole.w*j/+o.count+2,back,h,hole.w/+o.count-4,hole.d,3,o.bowl==='white'?cream:o.bowl==='steel'?steel:dark)
+      cyl(w*.47,Math.max(0,back-70),h,w*.06,d*.08,280,steel)
+    }
+    if (o.insert === 'hob' || p.id==='k-hob') {
+      box(left,back,h,hole.w,hole.d,4,'#191919')
+      for(let j=0;j<+o.zones;j++){
+        const {x,y}=burnerCenter(j,+o.zones)
+        cyl(left+hole.w*(x-.08),back+hole.d*(y-.095),h+4,hole.w*.16,hole.d*.19,2,'#525255')
+      }
+    }
+    return out
+  }
   const legs = (ph: number, t: number, inset: number, c: string) => {
     for (const x of [inset, w - inset - t]) for (const y of [inset, d - inset - t]) box(x, y, 0, t, t, ph, c)
   }

@@ -55,6 +55,7 @@ export interface Item {
   w: number
   d: number
   h: number
+  kitchen?: import('../catalog/kitchen').Kitchen
   color?: string
   owned?: boolean
   locked?: boolean

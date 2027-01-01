@@ -1,3 +1,4 @@
+import { newItem } from '../model/placement'
 import * as T from 'three'
 import { products, type Product } from '../catalog/products'
 import { reflections } from './environment'
@@ -15,7 +16,7 @@ export async function renderAll(ids: string[] = []): Promise<Record<string, stri
   scene.add(new T.HemisphereLight('#ffffff', '#d8d0c6', 1.6), sun, sun.target, ground)
   const draw = async (p: Product) => {
     const group = new T.Group(), model = p.model ? await loadModel(p.model) : null
-    for (const q of itemPieces({ product: p.id, w: p.w, d: p.d, h: p.h }, !!model)) { const m = new T.Mesh(q.geometry, q.material); m.castShadow = q.shadow; m.receiveShadow = true; group.add(m) }
+    for (const q of itemPieces(newItem(p), !!model)) { const m = new T.Mesh(q.geometry, q.material); m.castShadow = q.shadow; m.receiveShadow = true; group.add(m) }
     if (model) { model.scale.set((p.flip ? -p.w : p.w) / 1000, p.h / 1000, p.d / 1000); group.add(model) }
     scene.add(group)
     const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), dist = (s.radius / Math.sin((24 * Math.PI) / 360)) * 0.98

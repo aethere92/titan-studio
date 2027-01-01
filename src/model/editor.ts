@@ -1,3 +1,4 @@
+import { kitchenPortable, counters, cutout } from '../catalog/kitchen'
 import { productById, type Kind } from '../catalog/products'
 import { aabb, itemBounds, rectPoly, rotate } from './geometry'
 import type { Placed } from './placement'
@@ -20,8 +21,8 @@ const devices = new Set<Kind>([
   'vase',
 ])
 const kind = (i: Placed) => productById(i.product)!.kind
-export const worktop = (i: Item) => !i.hidden && tops.has(kind(i)) && i.z + i.h <= 1600
-export const portable = (i: Placed) => i.product === 'speaker-solo' || devices.has(kind(i)) || (kind(i) === 'plant' && i.h < 600)
+export const worktop = (i: Item) => !i.hidden && (i.product === 'k-shelf' || i.product === 'k-tray' || ((tops.has(kind(i)) || counters.includes(i.product)) && i.z + i.h <= 1600))
+export const portable = (i: Placed) => kitchenPortable.has(i.product) || i.product === 'speaker-solo' || devices.has(kind(i)) || (kind(i) === 'plant' && i.h < 600)
 const offset = (i: Placed) => (kind(i) === 'screen' ? 140 : 0)
 export const topZ = (i: Placed, base: Item) => base.z + base.h + offset(i)
 const local = (i: Point, base: Item) => rotate({ x: i.x - base.x, y: i.y - base.y }, -base.rot)
@@ -32,8 +33,13 @@ export function onTop(i: Placed, base: Item, strict = true) {
   if (!worktop(base) || !portable(i)) return false
   const p = local(i, base)
   if (Math.abs(p.x) > base.w / 2 || Math.abs(p.y) > base.d / 2) return false
-  if (!strict || kind(i) === 'screen') return true
+  const insert=base.kitchen?.insert ?? (base.product==='k-sink'?'sink':base.product==='k-oven'?'hob':'none')
   const b = itemBounds({ ...p, w: i.w, d: i.d, rot: i.rot - base.rot })
+  if(insert!=='none'){
+    const hole=cutout(base.w,base.d,insert)
+    if(Math.abs(p.x)<(hole.w+b.w)/2+12 && Math.abs(p.y)<(hole.d+b.d)/2+12)return false
+  }
+  if (!strict || kind(i) === 'screen') return true
   const x = Math.abs(p.x) + b.w / 2,
     y = Math.abs(p.y) + b.d / 2
   return kind(base) === 'round' ? Math.hypot(x, y) <= base.w / 2 : x <= base.w / 2 + 1 && y <= base.d / 2 + 1
@@ -65,8 +71,9 @@ export function* surfaceSlots(i: Placed, base: Item) {
 /** Resolve children against the original geometry once, so a moving desk
  *  never picks up an object it happens to slide under mid-gesture. */
 export function carry(items: Item[], changes: Map<string, Item>, original = items) {
-  for (const i of original) {
-    if (changes.has(i.id) || !portable(i)) continue
+  // Propagate table → tray → cups even if they were added in reverse order.
+  for (const i of original.filter(portable).sort((a,b) => a.z-b.z)) {
+    if (changes.has(i.id)) continue
     const base = support(i, original),
       next = base && changes.get(base.id)
     if (!base || !next) continue

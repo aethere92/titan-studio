@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import type { Design, Finish, Item, Overrides, RoomId, Side, Surface } from '../model/types'
-import type { Product } from '../catalog/products'
+import { productById, type Product } from '../catalog/products'
 import { snapAngle } from '../model/geometry'
-import { carry, align, extent, fitTop, portable, support, topZ, type Alignment } from '../model/editor'
+import { carry, align, extent, fitTop, portable, support, topZ, worktop, type Alignment } from '../model/editor'
 import { getHouse, roomAt } from '../model/house'
 import { newItem, snap, snapAxis, type Placed } from '../model/placement'
 import { emptyDesign, uid } from './design'
@@ -344,7 +344,12 @@ export function replaceItem(product: Product) {
 
 export function addItem(p: Placed): string | null {
   if (!editable()) return null
+  if (['k-opal','k-spot','k-rattan'].includes(p.product) && p.z===productById(p.product)?.z) p={...p,z:Math.max(0,getHouse(design().house).ceiling-p.h)}
   const id = uid(); change((d) => ({ ...d, items: [...d.items, { id, ...p }] })); select(id); return id
+}
+export function patchKitchen(items: Item[], patch: (i: Item) => NonNullable<Item['kitchen']>) {
+  const ids = new Set(items.map(i => i.id))
+  change(d => ({ ...d, items: d.items.map(i => ids.has(i.id) ? { ...i, kitchen: { ...i.kitchen, ...patch(i) } } : i) }))
 }
 export function patchItem(id: string, patch: Partial<Item>) {
   if (design().items.find(i => i.id === id)?.locked && Object.keys(patch).some(k => ['x', 'y', 'z', 'rot', 'w', 'd', 'h'].includes(k))) {
@@ -395,7 +400,8 @@ export function moveItem(id: string, x: number, y: number, reach: number) {
   const others = d.items.filter(i => !group.includes(i.id) && !i.hidden)
   const candidate = { ...item, x, y }
   if (reach && group.length === 1 && portable(item)) {
-    for (const base of others) {
+    // A tray or a floating shelf can cover another counter in plan.
+    for (const base of others.filter(worktop).sort((a,b) => b.z+b.h-a.z-a.h)) {
       const pos = fitTop(candidate,base)
       if (pos) return translate(group, pos.x-item.x, pos.y-item.y, topZ(item,base)-item.z)
     }

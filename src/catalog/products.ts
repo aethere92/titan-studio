@@ -1,7 +1,8 @@
+import { additions, lights } from './kitchen'
 import retail from './retail.json'
 
 export type Kind =
-  | 'sofa' | 'corner' | 'armchair' | 'bed' | 'shelf' | 'cabinet' | 'table' | 'round' | 'desk' | 'chair' | 'stool'
+  | 'culinary' | 'sofa' | 'corner' | 'armchair' | 'bed' | 'shelf' | 'cabinet' | 'table' | 'round' | 'desk' | 'chair' | 'stool'
   | 'rug' | 'roundrug' | 'lamp' | 'pendant' | 'plant' | 'tv' | 'monitor' | 'mirror' | 'picture'
   | 'fridge' | 'stove' | 'kitchen' | 'kitchensink' | 'upper' | 'hood' | 'washer' | 'tub' | 'shower' | 'wc' | 'basin' | 'vase' | 'block'
   | 'liftdesk' | 'screen' | 'mount' | 'slats' | 'panel' | 'lantern' | 'curtain' | 'canvas' | 'collect' | 'oven' | 'espresso' | 'wchung' | 'vanity' | 'glasspane' | 'walkin' | 'hooks' | 'roundmirror' | 'still' | 'speaker' | 'telescope'
@@ -194,7 +195,7 @@ export const equipment: Product[] = [
 ]
 /** Appliances the owner already has. */
 const owned: Product[] = [{ id: 'washer-lg', name: 'LG F4DV709S1E', kind: 'washer', cat: 'Baie', type: 'Electrocasnice', w: 600, d: 565, h: 850, color: palette.white, brand: 'LG', url: 'https://www.lg.com/ro/masini-de-spalat/lg-f4dv709s1e' }]
-export const products: Product[] = [...owned, ...equipment, ...modelled, ...generic, ...branded]
+export const products: Product[] = [...owned, ...equipment, ...modelled, ...generic, ...additions, ...branded]
 const byId = new Map(products.map((p) => [p.id, p]))
 export const customId = (id: string) => /^custom-[a-z0-9-]{8,60}$/.test(id)
 export function customProduct(id:string, name:string, w:number, d:number, h:number):Product {
@@ -208,10 +209,10 @@ export function registerModels(models:Product[]) {
 // Keep the saved dimensions even while offline or before the library has loaded.
 export const productById = (id: string) => byId.get(id) ?? custom.get(id) ??
   (customId(id) ? customProduct(id,'Obiect GLB',500,500,500) : undefined)
-export const isFlat = (p: Product) => p.kind === 'rug' || p.kind === 'roundrug'
+export const isFlat = (p: Product) => p.id === 'k-jute' || p.kind === 'rug' || p.kind === 'roundrug'
 /** Kinds that belong in the middle of a room instead of against a wall. */
 export const isFree = (p: Product) =>
-  isFlat(p) || ['round', 'pendant', 'lantern'].includes(p.kind) || ['Masă', 'Măsuță'].includes(p.type)
+  isFlat(p) || lights.includes(p.id) || ['k-island','k-bar'].includes(p.id) || ['round', 'pendant', 'lantern'].includes(p.kind) || ['Masă', 'Măsuță'].includes(p.type)
 
 /** Footprint rectangles relative to the centre. Corner sofas are L-shaped. */
 export function footprint(p: Product, w = p.w, d = p.d) {

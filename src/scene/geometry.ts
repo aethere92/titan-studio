@@ -1,3 +1,4 @@
+import { drawModule } from './detail/modules'
 import type * as T from 'three'
 import { equipment, productById } from '../catalog/products'
 import type { Item } from '../model/types'
@@ -10,15 +11,16 @@ const cache = new Map<string, Piece[]>()
 const varied = new Set(['shelf', 'plant', 'sofa', 'corner', 'picture', 'bed'])
 const mark = (id: string) => { let n = 7; for (const c of id) n = (n * 31 + c.charCodeAt(0)) % 9973; return n }
 /** `loaded`: the detailed model is on screen, so only what it lacks (bedding) is still drawn. */
-export function itemPieces(i: Pick<Item, 'product' | 'w' | 'd' | 'h' | 'color'> & { id?: string; x?: number; y?: number }, loaded = false): Piece[] {
+export function itemPieces(i: Pick<Item, 'product' | 'w' | 'd' | 'h' | 'color' | 'kitchen'> & { id?: string; x?: number; y?: number }, loaded = false): Piece[] {
   const p = productById(i.product); if (!p || (loaded && p.kind !== 'bed')) return []
-  const seed = mark(p.id) + (varied.has(p.kind) && i.x !== undefined ? 1 + (mark(i.id ?? '') % 6) : 0), key = [p.id, i.w, i.d, i.h, i.color, loaded, seed].join('|')
+  const seed = mark(p.id) + (varied.has(p.kind) && i.x !== undefined ? 1 + (mark(i.id ?? '') % 6) : 0), key = [p.id, i.w, i.d, i.h, i.color, JSON.stringify(i.kitchen), loaded, seed].join('|')
   let out = cache.get(key)
   if (!out) {
     const size = equipment.includes(p) ? p : i
     const k = new Kit(size.w, size.d, size.h, seed)
     const draw = loaded ? bedCover : draws[p.kind]
-    draw(k, p, size.w, size.d, size.h, i.color ?? p.color)
+    if(i.kitchen) drawModule(k,p,size.w,size.d,size.h,i.color ?? p.color,i.kitchen)
+    else draw(k, p, size.w, size.d, size.h, i.color ?? p.color)
     out = [...k.out].filter(([, b]) => !b.empty).map(([skin, b]) => {
       const geometry = b.build()
       if (size !== i) geometry.scale(i.w / size.w, i.h / size.h, i.d / size.d)

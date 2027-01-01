@@ -59,6 +59,7 @@ import {
 } from '../state/store'
 import { canSit, viewpoint } from '../state/teleport'
 import { isPhone } from './responsive'
+import { KitchenOptions, hasKitchen } from './KitchenOptions'
 import { Btn, CmField, cx, IconBtn } from './kit'
 import s from './Inspector.module.css'
 import menu from './menu.module.css'
@@ -200,7 +201,7 @@ function Single({ item }: { item: Item }) {
   const p = model ?? productById(item.product)!
   const view = useStore(v => v.view)
   const turns = useViewQuarter(view)
-  const level = useStore(v => v.details) ?? 0
+  const level = useStore(v => v.details) ?? (hasKitchen(item) ? 1 : 0)
   const [linked, link] = useState(customId(p.id))
   const sliding = useRef(false)
   const [roomRef, setRoomRef] = useState(false)
@@ -319,6 +320,7 @@ function Single({ item }: { item: Item }) {
       </div>
 
       <div className={s.details}>
+        {hasKitchen(item) && <Section title="Bucătărie" initial><KitchenOptions key={item.id} items={[item]} /></Section>}
         <Section title="Transformare" initial>
           <div className={s.transform}>
             <div className={s.rotation}>
@@ -486,7 +488,7 @@ function Single({ item }: { item: Item }) {
             </div>
           </Section>
         )}
-        {!p.model && (!equipment.includes(p) || !p.brand) && (
+        {!['k-retro','k-splash','k-hob','k-built','k-opal'].includes(item.product) && !p.model && (!equipment.includes(p) || !p.brand) && (
           <Section title="Aspect și materiale">
             <div className={s.colors}>
               {swatches.map(c => (
@@ -497,7 +499,7 @@ function Single({ item }: { item: Item }) {
                   aria-label={'Culoare ' + c}
                   aria-pressed={(item.color ?? p.color) === c}
                   className={cx((item.color ?? p.color) === c && s.on)}
-                  onClick={() => patch({ color: c })}
+                  onClick={() => patch({ color: c, ...(item.kitchen && { kitchen: { ...item.kitchen, front: undefined } }) })}
                 />
               ))}
             </div>
@@ -558,6 +560,7 @@ function GroupInspector({ items, multi }: { items: Item[]; multi: boolean }) {
         </Btn>
       </div>
       <EditTools items={items} />
+      {items.some(hasKitchen) && <Section title="Finisaje bucătărie"><KitchenOptions items={items} /></Section>}
       <div className={s.members}>
         {items.map(i => {
           const label = i.label || productById(i.product)!.name,

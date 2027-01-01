@@ -1,3 +1,4 @@
+import { counters, strips } from './kitchen'
 import type { Product } from './products'
 
 export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[-_]/g, ' ')
@@ -38,7 +39,10 @@ export function searchFor(query: string) {
     const dims = [size.w, size.d, size.h]
     if (!dimensions.every(ds => (ds.length === 1 ? dims.includes(ds[0]) : ds.every((n, i) => dims[i] === n)))) return false
     const text = plain(
-      [label, p.name, p.type, p.cat, p.brand, p.id, p.id.startsWith('custom-') ? 'GLB' : '', ...dims.map(v => v / 10)].join(' '),
+      [counters.includes(p.id) ? 'blat soclu led' : '', strips.includes(p.id) ? 'led' : '',
+       ['k-island','k-peninsula','k-base','k-drawers'].includes(p.id) ? 'chiuvetă baterie plită gaz inducție' : '',
+       p.id==='k-hob'||p.id==='k-oven'?'gaz inducție':'',p.id==='k-sink'?'baterie':'',p.id==='k-blind'?'rulou':'',
+       label, p.name, p.type, p.cat, p.brand, p.id, p.id.startsWith('custom-') ? 'GLB' : '', ...dims.map(v => v / 10)].join(' '),
     )
     return words.every(group => group.some(w => text.includes(w.replace(',', '.'))))
   }

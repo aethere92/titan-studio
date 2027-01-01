@@ -14,6 +14,7 @@
     "test:pages": "node e2e/smoke.mjs --pages",
     "test:library": "node e2e/library.mjs",
     "test:projects": "node e2e/projects.mjs",
+    "test:kitchen": "node e2e/kitchen.mjs",
     "test:sidebar": "node e2e/sidebar.mjs",
     "test:editor": "node e2e/editor.mjs",
     "test:workspace": "node e2e/workspace.mjs",

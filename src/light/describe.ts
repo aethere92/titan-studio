@@ -1,3 +1,4 @@
+import { config,lights,strips,counters,lightColor } from '../catalog/kitchen'
 import { parts } from '../catalog/parts'
 import { productById } from '../catalog/products'
 import { floorById, paintById } from '../model/finishes'
@@ -36,6 +37,17 @@ export function describe(house: House, items: Item[], finishes: Finishes, open: 
       const [x, z] = put(q.x, q.y), glow = q.glow || q.m === 'paper' ? 0.5 * sky.lamps : 0
       const k = q.shape === 'ball' ? 0.82 : 1 // a ball fills less than its box
       blocks.push({ x, z, y: (i.z + q.z + q.h / 2) / 1000, w: (q.w * k) / 1000, d: (q.d * k) / 1000, h: (q.h * k) / 1000, rot, c: albedo(q.color), ...(glow ? { e: glow } : {}) })
+    }
+    if(i.kitchen || p.kind==='culinary'){
+      const o=config(p.id,i.kitchen)
+      if(o.power==='on' && (lights.includes(p.id)||strips.includes(p.id)||counters.includes(p.id)||['k-tall','k-tower','k-cold','k-toe'].includes(p.id))){
+        const strip=!lights.includes(p.id),low=strip&&!strips.includes(p.id)
+        const [x,z]=put(0,strip?i.d/2-(low?Number(o.recess)+30:55):0)
+        const y=(i.z+(low?Number(o.toe)*.6:p.id==='k-mushroom'?i.h*.55:-45))/1000
+        const power=(low?.045:strip?.24:p.id==='k-mushroom'?.32:1.35)*sky.lamps*Number(o.brightness)/100
+        lamps.push({x,z,y,i:albedo(lightColor(o.kelvin)).map(v=>v*power) as RGB,down:p.id!=='k-mushroom'})
+      }
+      continue
     }
     // Hidden light strips: under the shelf with editions and under kitchen cabinets.
     const strip = p.kind === 'collect' ? 5 : p.kind === 'upper' && p.cat === 'Bucătărie' && i.z > 1000 ? 1 : 0

@@ -1,3 +1,4 @@
+import { cabinets, configurable } from '../catalog/kitchen'
 import { fitTop, onTop, portable, surfaceSlots, topZ, worktop } from './editor'
 import { footprint, isFlat, isFree, productById, type Product } from '../catalog/products'
 import { aabb, itemBounds, overlaps, placeRect, rectPoly, type Poly } from './geometry'
@@ -5,7 +6,7 @@ import { openingRect, roomAt } from './house'
 import type { House, Item, Point, Rect, Room, Side } from './types'
 
 export type Placed = Omit<Item, 'id'>
-export const newItem = (p: Product): Placed => ({ product: p.id, x: 0, y: 0, z: p.z ?? 0, rot: 0, w: p.w, d: p.d, h: p.h })
+export const newItem = (p: Product): Placed => ({ ...(configurable(p.id) && { kitchen: { style: 'flat' } }), product: p.id, x: 0, y: 0, z: p.z ?? 0, rot: 0, w: p.w, d: p.d, h: p.h })
 
 export function itemPolys(i: Placed): Poly[] {
   const p = productById(i.product)
@@ -103,6 +104,22 @@ function faceSnap(b: Rect, obs: Obstacle[], horizontal: boolean, reach: number) 
 /** Snaps to walls and neighbours, otherwise to a 1 cm grid. */
 export function snap(item: Placed, house: House, items: Item[], selfId: string | undefined, reach: number): Point {
   const b = itemBounds(item), obs = obstacles(house, items, item, selfId)
+  // Prefer a neighbour's exact edge and depth over the grid on a kitchen run.
+  if (cabinets.includes(item.product) && item.rot % 90 === 0) {
+    const near = items.filter(o=>!o.hidden && o.id!==selfId && cabinets.includes(o.product) && o.rot%90===0 && o.z===item.z)
+    let best=Infinity, shift:Point|undefined
+    for(const o of near){
+      const r=itemBounds(o)
+      for(const x of [r.x-b.w,r.x+r.w,r.x,r.x+r.w-b.w])for(const y of [r.y-b.d,r.y+r.d,r.y,r.y+r.d-b.d]){
+        if(x!==r.x-b.w && x!==r.x+r.w && y!==r.y-b.d && y!==r.y+r.d) continue
+        const dx=x-b.x,dy=y-b.y,dist=Math.hypot(dx,dy)
+        if(dist<best && Math.max(Math.abs(dx),Math.abs(dy))<reach && !obs.some(v=>Math.min(x+b.w,v.x+v.w)-Math.max(x,v.x)>1 && Math.min(y+b.d,v.y+v.d)-Math.max(y,v.y)>1)){
+          best=dist;shift={x:item.x+dx,y:item.y+dy}
+        }
+      }
+    }
+    if(shift)return shift
+  }
   const dx = faceSnap(b, obs, true, reach) ?? Math.round(b.x / 10) * 10 - b.x
   const dy = faceSnap(b, obs, false, reach) ?? Math.round(b.y / 10) * 10 - b.y
   return { x: Math.round((item.x + dx) * 2) / 2, y: Math.round((item.y + dy) * 2) / 2 }

@@ -1,3 +1,4 @@
+import { configurable, readKitchen } from '../catalog/kitchen'
 import { productById } from '../catalog/products'
 import { defaultFinishes, floors, paints } from '../model/finishes'
 import { sketch, sketchKeys } from '../model/sketch'
@@ -26,7 +27,9 @@ export function sanitize(raw: unknown, limit = 300): Design {
     const p = productById(r.product)
     const x = num(r.x, -5000, 30000), y = num(r.y, -5000, 30000)
     if (!p || x === null || y === null) continue
+    const kitchen = configurable(p.id) ? readKitchen(r.kitchen) : undefined
     items.push({
+      ...(kitchen && { kitchen }),
       id: uid(), product: p.id, x, y, z: num(r.z, 0, 5000) ?? 0, rot: (((num(r.rot, -3600, 3600) ?? 0) % 360) + 360) % 360,
       w: num(r.w, 10, 8000) ?? p.w, d: num(r.d, 10, 8000) ?? p.d, h: num(r.h, 1, 5000) ?? p.h,
       ...(typeof r.group === 'string' && /^[a-z0-9_-]{1,60}$/i.test(r.group) && { group: r.group }),

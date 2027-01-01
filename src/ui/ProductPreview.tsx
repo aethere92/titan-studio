@@ -1,3 +1,4 @@
+import { newItem } from '../model/placement'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useMemo, useEffect } from 'react'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -23,7 +24,7 @@ function ObjectView({ p }: { p: Product }) {
   useEffect(() => {
     if (p.model) request(p.model)
   }, [p])
-  const pieces = useMemo(() => itemPieces({ ...p, product: p.id }, !!model), [p, model])
+  const pieces = useMemo(() => itemPieces(newItem(p), !!model), [p, model])
   return (
     <group dispose={null} scale={1000 / Math.hypot(p.w, p.d, p.h)}>
       <group position-y={-p.h / 2000}>

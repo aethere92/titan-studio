@@ -1,3 +1,4 @@
+import { culinary } from './modules'
 import type { Kind } from '../../catalog/products'
 import * as bath from './bath'
 import * as beds from './beds'
@@ -12,7 +13,7 @@ import * as work from './work'
 
 /** The 3D look of every kind of object. The plan keeps using the simple outline from catalog/parts. */
 export const draws: Record<Kind, Draw> = {
-  dobson: hobbies.dobson, swing: hobbies.swing, guitars: hobbies.guitars,
+  culinary, dobson: hobbies.dobson, swing: hobbies.swing, guitars: hobbies.guitars,
   microwave: equipment.microwave, dualFryer: equipment.dualFryer, printer3d: equipment.printer3d,
   vinyl: equipment.vinyl, cdplayer: equipment.cdplayer, ps5: equipment.ps5, grinder: equipment.grinder, anna: equipment.anna,
   sofa: seating.sofa, corner: seating.sofa, armchair: seating.sofa, chair: seating.chair, stool: seating.stool, table: seating.table, round: seating.round,

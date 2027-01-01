@@ -16,7 +16,33 @@ export const surface = ({ roughness, metalness, bumpMap, bumpScale, ...o }: T.Me
   software ? new T.MeshLambertMaterial(o) : lit(new T.MeshStandardMaterial({ ...o, roughness, ...(metalness ? { metalness } : {}), ...(bumpMap ? { bumpMap, bumpScale } : {}) }))
 const std = (o: T.MeshStandardMaterialParameters) => surface({ vertexColors: true, ...o })
 const oak = texture(oakUrl, 0.75), ash = texture(ashUrl, 0.8), linen = cloth(4, 5.5, 13, 253), knit = cloth(8, 3.2, 26, 252), plaster = texture(plasterUrl, 0.7, false)
+// Aligned cabinets share a single texture projection, including the four sides of a cut-out.
+// Project on the GPU so moving a unit never rebuilds or duplicates its geometry.
+function continuous(material:T.Material) {
+  const compile=material.onBeforeCompile
+  material.onBeforeCompile=(shader,renderer)=>{
+    compile.call(material,shader,renderer)
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vec3 wpCounter = (modelMatrix * vec4(position, 1.)).xyz;
+      vec3 nCounter = abs(mat3(modelMatrix) * normal);
+      vec2 uvCounter = nCounter.y > .5 ? wpCounter.xz : (nCounter.x > .5 ? wpCounter.zy : wpCounter.xy);
+      #ifdef USE_MAP
+        vMapUv = (mapTransform * vec3(uvCounter,1.)).xy;
+      #endif
+      #ifdef USE_BUMPMAP
+        vBumpMapUv = (bumpMapTransform * vec3(uvCounter,1.)).xy;
+      #endif
+    `)
+  }
+  material.customProgramCacheKey=()=> 'counter'
+  return material
+}
+const stone=texture(stoneUrl,1.2),marble=texture(stoneUrl,.7)
 export const materials: Record<Skin, T.Material> = {
+  counterStone:continuous(std({roughness:.34,map:stone})),
+  counterMarble:continuous(std({roughness:.2,map:marble})),
+  counterWood:continuous(std({roughness:.52,map:oak,bumpMap:oak,bumpScale:.5})),
   matte: Object.assign(std({ roughness: 0.94, bumpMap: plaster, bumpScale: 0.5 }), { shadowSide: T.DoubleSide }),
   lacquer: std({ roughness: 0.42 }),
   wood: std({ color: new T.Color(0.95, 1, 1.15), roughness: 0.52, map: oak, bumpMap: oak, bumpScale: 0.5 }),
@@ -30,8 +56,8 @@ export const materials: Record<Skin, T.Material> = {
   ceramic: std({ roughness: 0.16, side: T.DoubleSide }),
   plastic: std({ roughness: 0.6 }),
   gloss: std({ roughness: 0.08 }),
-  stone: std({ roughness: 0.34, map: texture(stoneUrl, 1.2) }),
-  marble: std({ roughness: 0.2, map: texture(stoneUrl, 0.7) }),
+  stone: std({ roughness: 0.34, map: stone }),
+  marble: std({ roughness: 0.2, map: marble }),
   tile: std({ roughness: 0.4, map: wallTiles() }),
   glass: surface({ color: '#d5e6ea', transparent: true, opacity: 0.1, roughness: 0.04, depthWrite: false }),
   tide: std({ roughness: 0.9, map: texture(tideUrl) }),

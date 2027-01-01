@@ -16,7 +16,7 @@ const isWood = (hex: string) => { const n = parseInt(hex.slice(1), 16), r = n >>
 /** Wood for wooden colours, paint for the rest. */
 export const skinOf = (hex: string): Skin => (isWood(hex) ? 'wood' : 'lacquer')
 
-interface Look { m?: Skin; r?: number }
+interface Look { grain?: 0 | 1; m?: Skin; r?: number }
 /**
  * Draws an object in millimetres. x and y start at its back left corner and z at the floor; the front is at y = d.
  * Every shape goes to the material it needs, so a whole object still costs a handful of draw calls.
@@ -27,8 +27,8 @@ export class Kit {
   constructor(readonly w: number, readonly d: number, readonly h: number, seed = 1) { this.rnd = dice(seed) }
   on(m: Skin) { let b = this.out.get(m); if (!b) this.out.set(m, (b = new Builder())); return b }
   /** Adds a finished geometry, given in metres around (x, y, z). `own` keeps its texture coordinates. */
-  add(g: T.BufferGeometry, color: string, m: Skin, x: number, y: number, z: number, own = false) {
-    if (own) this.on(m).raw(g, color, x - this.w / 2, z, y - this.d / 2); else this.on(m).mesh(g, color, x - this.w / 2, z, y - this.d / 2, this.grain(g))
+  add(g: T.BufferGeometry, color: string, m: Skin, x: number, y: number, z: number, own = false, grain?:number) {
+    if (own) this.on(m).raw(g, color, x - this.w / 2, z, y - this.d / 2); else this.on(m).mesh(g, color, x - this.w / 2, z, y - this.d / 2, grain ?? this.grain(g))
   }
   private grain(g: T.BufferGeometry) { g.computeBoundingBox(); const s = g.boundingBox!.getSize(new T.Vector3()); return s.x >= s.y && s.x >= s.z ? 0 : s.y >= s.z ? 1 : 2 }
   /** Board or block. Edges are slightly broken by default, because perfectly sharp ones never look real. */
@@ -36,7 +36,7 @@ export class Kit {
     if (w <= 0 || d <= 0 || h <= 0) return
     const m = o.m ?? skinOf(color), r = Math.min(o.r ?? 1.6, w / 2.2, d / 2.2, h / 2.2)
     if (r < 0.8) return this.on(m).box(x + w / 2 - this.w / 2, z + h / 2, y + d / 2 - this.d / 2, w, h, d, color)
-    this.add(roundBox(w, h, d, r, r > 25 ? 5 : r > 6 ? 3 : 1), color, m, x + w / 2, y + d / 2, z + h / 2)
+    this.add(roundBox(w, h, d, r, r > 25 ? 5 : r > 6 ? 3 : 1), color, m, x + w / 2, y + d / 2, z + h / 2,false,o.grain)
   }
   /** Upright cylinder or cone, by its centre. */
   cyl(x: number, y: number, z: number, r: number, h: number, color: string, o: Look & { top?: number } = {}) {
