@@ -322,6 +322,11 @@ function Single({ item }: { item: Item }) {
       <div className={s.details}>
         {hasKitchen(item) && <Section title="Bucătărie" initial><KitchenOptions key={item.id} items={[item]} /></Section>}
         <Section title="Transformare" initial>
+          {['k-tall','k-cold','k-tower','k-upper','k-hood-in','k-side'].includes(item.product) && (
+            <Btn tone="soft" disabled={item.locked || house.ceiling <= item.z} onClick={() => patch({ h: house.ceiling - item.z })}>
+              Extinde până la tavan
+            </Btn>
+          )}
           <div className={s.transform}>
             <div className={s.rotation}>
               <span>Rotire</span>
@@ -488,7 +493,7 @@ function Single({ item }: { item: Item }) {
             </div>
           </Section>
         )}
-        {!['k-retro','k-splash','k-hob','k-built','k-opal'].includes(item.product) && !p.model && (!equipment.includes(p) || !p.brand) && (
+        {!hasKitchen(item) && !p.model && (!equipment.includes(p) || !p.brand) && (
           <Section title="Aspect și materiale">
             <div className={s.colors}>
               {swatches.map(c => (
@@ -499,7 +504,7 @@ function Single({ item }: { item: Item }) {
                   aria-label={'Culoare ' + c}
                   aria-pressed={(item.color ?? p.color) === c}
                   className={cx((item.color ?? p.color) === c && s.on)}
-                  onClick={() => patch({ color: c, ...(item.kitchen && { kitchen: { ...item.kitchen, front: undefined } }) })}
+                  onClick={() => patch({ color: c })}
                 />
               ))}
             </div>

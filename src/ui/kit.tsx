@@ -21,12 +21,12 @@ export function IconBtn({ label, children, ...p }: BtnProps & { label: string })
     </Tooltip.Root>
   )
 }
-export function Dialog({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+export function Dialog({ open, onClose, title, children, wide, className }: { className?: string; open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   return (
     <D.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <D.Portal>
         <D.Overlay className={s.overlay} />
-        <D.Content className={cx(s.dialog, wide && s.wide)} aria-describedby={undefined}>
+        <D.Content className={cx(s.dialog, wide && s.wide, className)} aria-describedby={undefined}>
           <div className={s.dialogHead}><D.Title asChild><h2>{title}</h2></D.Title><D.Close asChild><Btn icon aria-label="Închide"><X /></Btn></D.Close></div>
           {children}
         </D.Content>

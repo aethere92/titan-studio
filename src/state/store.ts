@@ -347,9 +347,14 @@ export function addItem(p: Placed): string | null {
   if (['k-opal','k-spot','k-rattan'].includes(p.product) && p.z===productById(p.product)?.z) p={...p,z:Math.max(0,getHouse(design().house).ceiling-p.h)}
   const id = uid(); change((d) => ({ ...d, items: [...d.items, { id, ...p }] })); select(id); return id
 }
-export function patchKitchen(items: Item[], patch: (i: Item) => NonNullable<Item['kitchen']>) {
-  const ids = new Set(items.map(i => i.id))
-  change(d => ({ ...d, items: d.items.map(i => ids.has(i.id) ? { ...i, kitchen: { ...i.kitchen, ...patch(i) } } : i) }))
+// Apply only the fields edited locally, in a single undo step.
+export type KitchenEdit = { product: string; color?: string; kitchen?: Item['kitchen'] }
+export function kitchenPreview(i: Item, edit?: KitchenEdit): Item {
+  if (!edit || i.product !== edit.product) return i
+  return { ...i, color: edit.color ?? i.color, kitchen: edit.kitchen ? { ...i.kitchen, ...edit.kitchen } : i.kitchen }
+}
+export function applyKitchen(edits: Map<string, KitchenEdit>) {
+  change(d => ({ ...d, items: d.items.map(i => kitchenPreview(i, edits.get(i.id))) }))
 }
 export function patchItem(id: string, patch: Partial<Item>) {
   if (design().items.find(i => i.id === id)?.locked && Object.keys(patch).some(k => ['x', 'y', 'z', 'rot', 'w', 'd', 'h'].includes(k))) {
