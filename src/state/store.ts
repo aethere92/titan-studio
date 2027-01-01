@@ -222,6 +222,10 @@ function expand(ids: string[], items = design().items, includeHidden = false) {
   const keys = new Set(items.filter(i => ids.includes(i.id) && i.group).map(i => i.group))
   return items.filter(i => (includeHidden || !i.hidden) && (ids.includes(i.id) || keys.has(i.group))).map(i => i.id)
 }
+export function selectionMembers(items: Item[], ids: string[]) {
+  const members = new Set(expand(ids, items, true))
+  return items.filter(i => members.has(i.id))
+}
 export function selectMany(ids: string[]) {
   if (get().preview || get().incoming) return
   set({ selection: expand(ids), multi: false, replacing: false, details: null })
@@ -361,6 +365,15 @@ export const rotateItem = (id: string, by: number) => {
 }
 /** Turns an item to an angle that comes from a drag. */
 export const turnItem = (id: string, deg: number, fine: boolean) => patchItem(id, { rot: snapAngle(deg, fine) })
+export function removeSelection() {
+  end()
+  const members = selectionMembers(design().items, get().selection)
+  if (!members.length || !editable()) return
+  if (members.some(i => i.locked)) return toast('Deblochează piesele înainte de a șterge selecția.')
+  const ids = new Set(members.map(i => i.id))
+  change(d => ({ ...d, items: d.items.filter(i => !ids.has(i.id)) }))
+  select(null)
+}
 export function removeItem(id: string) {
   if (design().items.find(i => i.id === id)?.locked) return toast('Deblochează poziția din panoul obiectului.')
   if (!editable()) return

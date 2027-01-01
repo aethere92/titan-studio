@@ -9,7 +9,7 @@ import { useHouse, useStore } from '../state/store'
 import { setFly } from '../state/teleport'
 import { joystick, lens, useWalker } from '../state/walker'
 import { cameras } from '../state/session'
-import { editingControl } from '../state/keyboard'
+import { editingControl, useOrbitAngle } from '../state/keyboard'
 import { wheelKind, swipe, zoomFactor, safariPinch } from '../state/wheel'
 
 /** Pointer currently dragging an object; camera controls ignore it. */
@@ -45,6 +45,7 @@ export function OrbitRig() {
     c.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN }
     c.addEventListener('change', () => {
       lens.azimuth = c.getAzimuthalAngle()
+      useOrbitAngle.setState(lens.azimuth)
       cameras.orbit = { room: useStore.getState().room, eye: camera.position.toArray(), target: c.target.toArray() }
       invalidate()
     })

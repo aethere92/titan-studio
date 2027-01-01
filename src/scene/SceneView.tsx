@@ -1,3 +1,4 @@
+import { MoveAxes } from './MoveAxes'
 import { Marquee } from './Marquee'
 import { fitTop, portable, worktop } from '../model/editor'
 import { standUp } from '../state/teleport'
@@ -10,7 +11,7 @@ import type { Item, Point, RoomId, Side } from '../model/types'
 import { issues, newItem, type Placed } from '../model/placement'
 import { canStand, route, walkObstacles } from '../model/walk'
 import { registerDrop } from '../state/drop'
-import { design as currentDesign, additive, begin, end, moveItem, select, toast, useDesign, useHouse, useSelected, useStore } from '../state/store'
+import { design as currentDesign, additive, begin, end, selectionMembers, moveItem, select, toast, useDesign, useHouse, useSelected, useStore } from '../state/store'
 import { useWalker } from '../state/walker'
 import { describe } from '../light/describe'
 import { lightAt } from '../light/sky'
@@ -49,6 +50,8 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
   const full = useStore(v => v.tourFull)
   const selection = useStore(v => v.selection), multi = useStore(v => v.multi), replacing = useStore(v => v.replacing)
   const house = useHouse(), design = useDesign(), selected = useSelected()
+  const axes = useStore(v => v.axes)
+  const members = useMemo(() => selection.length ? selectionMembers(design.items, selection) : [], [design.items, selection])
   const walls = useStore((v) => v.walls), room = useStore((v) => v.room), dragging = useStore((v) => v.dragging), doors = useStore((v) => v.showDoors)
   const paintRoom = useStore((v) => (!v.tourFull && v.panel === 'finishes' ? v.paintRoom : null)), surface = useStore((v) => v.surface), models = useModels((m) => m.ready)
   const { gl, camera, invalidate, scene } = useThree(), size = useThree((v) => v.size)
@@ -94,7 +97,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
   useEffect(() => { if (!dragging) gl.shadowMap.needsUpdate = true; touch() }, [gl, house, design, walls, walking, room, dragging, doors, models, warm, paintRoom, surface])
   // Adding or removing a secondary outline leaves the first selected item unchanged.
   // Refresh the cached frame without marking the scene's shadows dirty.
-  useEffect(touch, [selection, multi, replacing, full])
+  useEffect(touch, [selection, multi, replacing, full, axes])
   useEffect(() => { if (active) touch() }, [active, size])
 
   const ground = useCallback((x: number, y: number, h = 0): Point | null => {
@@ -190,9 +193,10 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
       <House3D house={house} finishes={design.finishes} walls={walls} room={room} walking={walking} doors={doors} on={surfaces} marked={paintRoom && surface !== 'floor' && surface !== 'walls' ? { room: paintRoom, side: surface } : null} />
       <Checks3D />
       {warm && design.items.filter(i => !i.hidden).map((i) => <Item3D key={i.id} item={i} walking={walking} onGrab={grab} />)}
-      {!full && selected && (selection.length > 1 || multi || replacing
+      {!full && selected && (members.length > 1 || multi || replacing
         ? design.items.filter(i => selection.includes(i.id)).map(i => <Outline key={i.id} item={i} bad={!!issues(i, house, design.items, i.id).length} />)
         : <Selection3D item={selected} ground={ground} />)}
+      {!full && axes && !replacing && members.length > 0 && !members.some(i => i.locked) && <MoveAxes items={members} />}
       {!walking && <Marquee />}
       {walking ? <WalkRig obstacles={obstacles} /> : <OrbitRig />}
     </>

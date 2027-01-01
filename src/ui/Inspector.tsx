@@ -1,3 +1,4 @@
+import { planSide, useViewQuarter, viewAlignment } from '../state/keyboard'
 import { EditTools } from './EditTools'
 import { DropdownMenu as M, Popover } from 'radix-ui'
 import {
@@ -46,7 +47,9 @@ import {
   nudge,
   pickItem,
   patchItem,
-  removeItem,
+  removeSelection,
+  selectionMembers,
+  translate,
   rotateItem,
   select,
   toggleHidden,
@@ -186,7 +189,8 @@ export function Inspector({ item }: { item: Item }) {
   const selection = useStore(v => v.selection),
     multi = useStore(v => v.multi),
     items = useDesign().items
-  if (selection.length > 1 || multi) return <GroupInspector items={items.filter(i => selection.includes(i.id))} multi={multi} />
+  const members = selectionMembers(items, selection)
+  if (members.length > 1 || multi) return <GroupInspector items={members} multi={multi} />
   return <Single key={item.id} item={item} />
 }
 function Single({ item }: { item: Item }) {
@@ -194,6 +198,8 @@ function Single({ item }: { item: Item }) {
     items = useDesign().items
   const model = useLibrary(v => (customId(item.product) ? v.models.find(p => p.id === item.product) : undefined))
   const p = model ?? productById(item.product)!
+  const view = useStore(v => v.view)
+  const turns = useViewQuarter(view)
   const level = useStore(v => v.details) ?? 0
   const [linked, link] = useState(customId(p.id))
   const sliding = useRef(false)
@@ -218,6 +224,8 @@ function Single({ item }: { item: Item }) {
     [],
   )
   const selectedGap = free.find(g => g.side === focus?.side)
+  const screenGap = selectedGap && planSide(selectedGap.side, -turns)
+  const alignmentTurns = useViewQuarter(view, base && target === base ? base.rot : 0)
   const status = bad.map(b => b.text).join(' · ')
   return (
     <aside data-drawer data-level={level} className={cx(s.card, s.single)} aria-label={'Obiect selectat: ' + p.name}>
@@ -278,7 +286,7 @@ function Single({ item }: { item: Item }) {
                 </M.Item>
               )}
               <M.Separator className={menu.sep} />
-              <M.Item className={cx(menu.item, menu.danger)} disabled={item.locked} onSelect={() => removeItem(item.id)}>
+              <M.Item className={cx(menu.item, menu.danger)} disabled={item.locked} onSelect={removeSelection}>
                 <Trash2 />
                 Șterge<small>Del</small>
               </M.Item>
@@ -385,12 +393,13 @@ function Single({ item }: { item: Item }) {
         </Section>
         <Section title="Poziție și distanțe">
           <div className={s.cross}>
-            {(['w', 'e', 'n', 's'] as const).map(side => {
+            {(['w', 'e', 'n', 's'] as const).map(screen => {
+              const side = planSide(screen, turns)
               const g = free.find(g => g.side === side)
               if (!g)
                 return (
-                  <div key={side} style={{ gridArea: side }} className={s.unavailable}>
-                    {sideName[side]}
+                  <div key={side} style={{ gridArea: screen }} className={s.unavailable}>
+                    {sideName[screen]}
                     <span aria-label="Distanță indisponibilă">—</span>
                   </div>
                 )
@@ -409,18 +418,18 @@ function Single({ item }: { item: Item }) {
               return (
                 <div
                   key={side}
-                  style={{ gridArea: side }}
+                  style={{ gridArea: screen }}
                   onFocus={() => useStore.setState({ gapFocus: { id: item.id, side } })}
                   onBlur={() => useStore.setState({ gapFocus: undefined })}
                 >
-                  {field(sideName[side], g.dist, set)}
+                  {field(sideName[screen], g.dist, set)}
                 </div>
               )
             })}
-            <div className={s.diagram} aria-hidden="true" data-side={selectedGap?.side}>
+            <div className={s.diagram} aria-hidden="true" data-side={screenGap}>
               <span
                 style={{
-                  transform: 'rotate(' + item.rot + 'deg)',
+                  transform: 'rotate(' + (item.rot + turns * 90) + 'deg)',
                   width: Math.max(8, (38 * item.w) / Math.max(item.w, item.d)),
                   height: Math.max(8, (38 * item.d) / Math.max(item.w, item.d)),
                 }}
@@ -429,12 +438,14 @@ function Single({ item }: { item: Item }) {
           </div>
           <p className={s.reference}>
             {selectedGap
-              ? sideName[selectedGap.side] +
+              ? sideName[screenGap!] +
                 ' · ' +
                 (selectedGap.wall
                   ? 'Perete sau stâlp'
                   : (productById(items.find(i => i.id === selectedGap.obstacle.id)?.product ?? '')?.name ?? 'Obiect'))
-              : 'Distanțe în plan până la primul obstacol'}
+              : view === 'walk' || view === '3d'
+                ? 'Față de privire · pe axele cele mai apropiate'
+                : 'Distanțe în plan până la primul obstacol'}
           </p>
         </Section>
         {target && (
@@ -463,7 +474,12 @@ function Single({ item }: { item: Item }) {
                   ['y', 'end', 'Aliniază jos', AlignEndHorizontal],
                 ] as const
               ).map(([axis, how, label, Icon]) => (
-                <IconBtn key={label} disabled={item.locked} label={label} onClick={() => patch(alignTo(item, target, axis, how))}>
+                <IconBtn
+                  key={label}
+                  disabled={item.locked}
+                  label={label}
+                  onClick={() => patch(alignTo(item, target, ...viewAlignment(axis, how, alignmentTurns)))}
+                >
                   <Icon />
                 </IconBtn>
               ))}
@@ -508,6 +524,15 @@ function GroupInspector({ items, multi }: { items: Item[]; multi: boolean }) {
   const house = useHouse(),
     all = useDesign().items
   const locked = items.some(i => i.locked)
+  const grouped = items[0]?.group && items.every(i => i.group === items[0].group)
+  const floor = Math.min(...items.map(i => i.z))
+  const lift = (value: number) =>
+    translate(
+      items.map(i => i.id),
+      0,
+      0,
+      value - floor,
+    )
   return (
     <aside data-drawer className={cx(s.card, s.group)} aria-label="Selectare multiplă">
       <div className={s.head}>
@@ -524,7 +549,14 @@ function GroupInspector({ items, multi }: { items: Item[]; multi: boolean }) {
             : 'Shift + click schimbă selecția.'}{' '}
         Trage de o piesă pentru a muta grupul.
       </p>
-      {locked && <p className={s.warning}>Scoate piesele blocate pentru a muta grupul.</p>}
+      {locked && <p className={s.warning}>Deblochează piesele înainte de a muta sau șterge grupul.</p>}
+      <div className={s.groupTools}>
+        <CmField label="De la podea" value={floor} disabled={locked} onCommit={lift} onStep={v => nudge(() => lift(v))} />
+        <Btn tone="danger" disabled={locked} onClick={removeSelection}>
+          <Trash2 />
+          {grouped ? 'Șterge grupul' : 'Șterge selecția'}
+        </Btn>
+      </div>
       <EditTools items={items} />
       <div className={s.members}>
         {items.map(i => {
@@ -535,6 +567,7 @@ function GroupInspector({ items, multi }: { items: Item[]; multi: boolean }) {
               <span>
                 {i.locked && <LockKeyhole />}
                 {label}
+                {i.hidden && ' (ascuns)'}
                 {conflict && <small className={s.warning}>{conflict.text}</small>}
               </span>
               <IconBtn label={'Scoate din selecție · ' + label} onClick={() => pickItem(i.id, true)}>

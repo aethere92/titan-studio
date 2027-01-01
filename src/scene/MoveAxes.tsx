@@ -2,7 +2,8 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { Vector3 } from 'three'
 import type { Item } from '../model/types'
-import { begin, end, translate } from '../state/store'
+import { extent } from '../model/editor'
+import { begin, design, end, translate } from '../state/store'
 import { touch } from './frame'
 import { overlay } from './rigs'
 
@@ -11,9 +12,13 @@ const colors = ['#d13951', '#008561', '#2761d2']
 
 /** Project world axes to screen space. Keep the hit targets finger-sized
  *  even for a tiny object at the back of a room. */
-export function MoveAxes({ item }: { item: Item }) {
-  const live = useRef(item)
-  live.current = item
+export function MoveAxes({ items }: { items: Item[] }) {
+  const live = useRef(items)
+  live.current = items
+  const key = items.map(i => i.id).join(',')
+  const box = extent(items)
+  const bottom = Math.min(...items.map(i => i.z)),
+    top = Math.max(...items.map(i => i.z + i.h))
   const handles = useRef<HTMLButtonElement[]>([])
   const projected = useRef(directions.map(() => ({ x: 0, y: 0 })))
   useEffect(() => {
@@ -38,19 +43,19 @@ export function MoveAxes({ item }: { item: Item }) {
         if (len < 1e-6) return
         moving = true
         button.setPointerCapture(e.pointerId)
-        const i = live.current,
-          start = [i.x, i.y, i.z][k]
-        let previous = start
+        const ids = live.current.map(i => i.id)
+        const first = live.current[0],
+          axis = (['x', 'y', 'z'] as const)[k]
+        const start = first[axis]
         begin()
         button.onpointermove = m => {
           if (m.pointerId !== e.pointerId) return
           const delta = ((m.clientX - e.clientX) * x + (m.clientY - e.clientY) * y) / len
           const step = m.altKey ? 1 : 10
-          let value = start + Math.round(delta / step) * step
-          if (k === 2) value = Math.min(5000, Math.max(0, value))
-          const by = value - previous
-          translate([item.id], k === 0 ? by : 0, k === 1 ? by : 0, k === 2 ? by : 0)
-          previous = value
+          const current = design().items.find(i => i.id === first.id)
+          if (!current) return
+          const by = start + Math.round(delta / step) * step - current[axis]
+          translate(ids, k === 0 ? by : 0, k === 1 ? by : 0, k === 2 ? by : 0)
         }
       }
       button.onpointerup =
@@ -71,9 +76,9 @@ export function MoveAxes({ item }: { item: Item }) {
       handles.current.forEach(b => b.remove())
       handles.current = []
     }
-  }, [item.id])
+  }, [key])
   useFrame(({ camera, size }) => {
-    const center = new Vector3(item.x / 1000, (item.z + item.h / 2) / 1000, item.y / 1000)
+    const center = new Vector3((box.x + box.w / 2) / 1000, (bottom + top) / 2000, (box.y + box.d / 2) / 1000)
     const p = center.clone().project(camera)
     handles.current.forEach((b, k) => {
       const q = center.clone().addScaledVector(directions[k], 0.1).project(camera)

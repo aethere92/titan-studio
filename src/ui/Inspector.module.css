@@ -2,6 +2,7 @@
 .colors button { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(43 34 56 / .18); } .colors .on { outline: 2px solid var(--accent); outline-offset: 2px; }
 .shop { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 580; font-size: 14px; } .shop svg { width: 15px; height: 15px; }
 .group { align-content: start; gap: 6px; grid-template-rows: auto auto; }
+.groupTools {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px}
 .group .head { align-items: center; }
 .hint, .warning { font-size: 13px; color: var(--ink-2); }
 .warning { display: block; color: var(--danger); }

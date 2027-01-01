@@ -10,7 +10,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { PlanView } from '../plan/PlanView'
 import { arrowDelta, editingControl } from '../state/keyboard'
 import { decode, linkCode } from '../state/share'
-import { copySelection, pasteSelection, groupSelection, duplicateItem, translate, receive, redo, removeItem, rotateItem, nudge, select, toast, undo, useSelected, useStore, type Panel } from '../state/store'
+import { copySelection, pasteSelection, groupSelection, duplicateItem, translate, receive, redo, removeSelection, rotateItem, nudge, select, toast, undo, useSelected, useStore, type Panel } from '../state/store'
 import { cameras } from '../state/session'
 import { ensureStanding, setFly } from '../state/teleport'
 import { ObjectsPanel } from './ItemList'
@@ -164,11 +164,11 @@ function useShortcuts() {
       if (!id || replacing) return
       if (mod && key === 'c' && !window.getSelection()?.toString()) { e.preventDefault(); copySelection(); return }
       if (mod && key === 'g') { e.preventDefault(); groupSelection(!e.shiftKey); return }
+      if (!mod && (key === 'delete' || key === 'backspace')) { e.preventDefault(); removeSelection(); return }
       if (selection.length > 1 && !key.startsWith('arrow')) return
       if (mod && key === 'd') { e.preventDefault(); duplicateItem(id); return }
       if (mod) return
-      if (key === 'delete' || key === 'backspace') { e.preventDefault(); removeItem(id) }
-      else if (key === 'r') rotateItem(id, e.shiftKey ? -15 : 15)
+      if (key === 'r') rotateItem(id, e.shiftKey ? -15 : 15)
       else if (key.startsWith('arrow')) {
         e.preventDefault()
         const delta = arrowDelta(e, view)

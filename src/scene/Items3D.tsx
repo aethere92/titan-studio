@@ -1,5 +1,4 @@
 import { touch } from './frame'
-import { MoveAxes } from './MoveAxes'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
@@ -98,7 +97,6 @@ export function Selection3D({ item, ground }: { item: Item; ground: (x: number, 
   })
   return (
     <>
-      {axes && !item.locked && <MoveAxes item={item} />}
       <Outline item={item} bad={bad} />
       <lineSegments geometry={geo} material={side ? lineFocus : lineOk} renderOrder={5} />
       {obstacle && <lineSegments geometry={edges} material={lineFocus} renderOrder={5} raycast={none}

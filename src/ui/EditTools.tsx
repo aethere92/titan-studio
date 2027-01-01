@@ -14,11 +14,13 @@ import {
 import type { Item } from '../model/types'
 import { useState } from 'react'
 import { productById } from '../catalog/products'
-import { arrange, copySelection, groupSelection, unitsFor } from '../state/store'
+import { useViewQuarter, viewAlignment } from '../state/keyboard'
+import { arrange, copySelection, groupSelection, unitsFor, useStore } from '../state/store'
 import { Btn, IconBtn } from './kit'
 import s from './Workspace.module.css'
 
 export function EditTools({ items }: { items: Item[] }) {
+  const turns = useViewQuarter(useStore(s => s.view))
   const [reference, setReference] = useState('')
   const units = unitsFor(items),
     count = units.length
@@ -72,22 +74,23 @@ export function EditTools({ items }: { items: Item[] }) {
             </label>
             {(['x', 'y'] as const).map((axis, n) => (
               <div key={axis} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>{axis.toUpperCase()}</strong>
+                <strong>{viewAlignment(axis, 'center', turns)[0].toUpperCase()}</strong>
                 {(['start', 'center', 'end', 'space'] as const).map((how, k) => {
                   const Icon = [
                     [AlignStartVertical, AlignCenterVertical, AlignEndVertical, Columns3],
                     [AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, Rows3],
                   ][n][k]
+                  const [direction, edge] = viewAlignment(axis, how === 'space' ? 'center' : how, turns)
                   const label = [
                     ['Stânga', 'Centrează pe X', 'Dreapta', 'Spațiere egală pe X'],
                     ['Sus', 'Centrează pe Y', 'Jos', 'Spațiere egală pe Y'],
-                  ][n][k]
+                  ][n][k].replace(/pe [XY]/, 'pe ' + direction.toUpperCase())
                   return (
                     <IconBtn
                       key={how}
                       label={label}
                       disabled={how === 'space' && count < 3}
-                      onClick={() => arrange(axis, how, anchor)}
+                      onClick={() => arrange(direction, how === 'space' ? how : edge, anchor)}
                     >
                       <Icon />
                     </IconBtn>

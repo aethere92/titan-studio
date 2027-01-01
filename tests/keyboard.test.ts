@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
-import { arrowDelta } from '../src/state/keyboard'
+import { arrowDelta, planSide, quarter, viewAlignment } from '../src/state/keyboard'
 import { lens, useWalker } from '../src/state/walker'
 
 const right = { key: 'ArrowRight', altKey: false, shiftKey: false }
@@ -26,4 +26,19 @@ it('tour directions use the heading relative to the plan', () => {
   useWalker.setState({ yaw: -Math.PI / 2 })
   expect(arrowDelta({ ...right, key: 'ArrowUp' }, 'walk').x).toBe(-10)
   expect(arrowDelta(right, 'walk').y).toBe(-10)
+})
+
+it('matches distance labels and alignment edges to all four tour headings', () => {
+  for (const [index, forward] of (['s', 'e', 'n', 'w'] as const).entries()) {
+    const yaw = index * Math.PI / 2
+    const turns = quarter(yaw + Math.PI)
+    expect(planSide('n', turns)).toBe(forward)
+    expect(planSide(forward, -turns)).toBe('n')
+    expect(viewAlignment('y', 'start', turns)).toEqual([
+      forward === 'e' || forward === 'w' ? 'x' : 'y',
+      forward === 's' || forward === 'e' ? 'end' : 'start',
+    ])
+  }
+  expect(planSide('w', quarter(-Math.PI / 2))).toBe('n')
+  expect(viewAlignment('x', 'center', 3)).toEqual(['y', 'center'])
 })
