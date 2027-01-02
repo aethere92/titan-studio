@@ -80,13 +80,16 @@ export const faces = {
   black: ['Negru', '#201f20'],
 }
 export const stones = {
+  walnut: ['Nuc închis', '#804d32'],
+  honey: ['Stejar auriu', '#e3a464'],
+  pale: ['Stejar deschis', '#efd0a5'],
   travertine: ['Travertin', '#cdb597'],
   marble: ['Marmură albă', '#efece3'],
   quartz: ['Quartz crem', '#e6d9c6'],
   granite: ['Granit negru', '#262629'],
   graphite: ['Piatră gri', '#64605d'],
-  wood: ['Lemn', '#ae7950'],
   cement: ['Microciment', '#b5a99b'],
+  wood: ['Lemn clasic', '#ae7950'],
 }
 const names = (o: Record<string, string[]>) => Object.fromEntries(Object.entries(o).map(([id, [label]]) => [id, label]))
 const metals = { black: 'Negru mat', steel: 'Inox', brass: 'Alamă' }
@@ -107,6 +110,7 @@ export const options = {
   back: { plain: 'Panou', doors: 'Depozitare', bar: 'Consolă pentru scaune' },
   waterfall: { none: 'Fără', left: 'Stânga', right: 'Dreapta', both: 'Ambele' },
   top: names(stones),
+  topGrain: { along: 'Stânga–dreapta', across: 'Față–spate' },
   thickness: numbers(12, 20, 30, 40, 60),
   toe: numbers(60, 80, 100, 120, 150),
   recess: numbers(20, 40, 60, 80),
@@ -165,6 +169,7 @@ export function config(id: string, patch?: Kitchen) {
     handle: 'none',
     metal: 'black',
     top: 'quartz',
+    topGrain: patch?.top === 'wood' ? 'across' : 'along',
     thickness: '30',
     toe: '100',
     recess: '60',

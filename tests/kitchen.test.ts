@@ -17,6 +17,20 @@ import type { Item } from '../src/model/types'
 const house = buildHouse(),
   room = roomById(house, 'bucatarie')
 const item = (id: string): Item => ({ ...newItem(productById(id)!), id, x: room.x + 950, y: room.y + 900 })
+it.each([
+  ['wood', 'counterWood'],
+  ['walnut', 'counterWalnut'],
+  ['honey', 'counterHoney'],
+  ['pale', 'counterPale'],
+] as const)('keeps the %s worktop on reload and around a sink', (top, skin) => {
+  const island = { ...item('k-island'), kitchen: { top, topGrain: 'across', grain: 'horizontal', insert: 'sink', waterfall: 'both' } }
+  const saved = unpack(pack('Blat', { ...emptyDesign(), items: [island] })).design.items[0]
+  expect(saved.kitchen).toMatchObject({ top, topGrain: 'across', grain: 'horizontal' })
+  const p = productById(saved.product)!
+  const kit = new Kit(p.w, p.d, p.h)
+  drawModule(kit, p, p.w, p.d, p.h, p.color, saved.kitchen)
+  expect(kit.out.has(skin)).toBe(true)
+})
 it('round trips the whole kitchen without accepting arbitrary options', () => {
   const island = {
     ...item('k-island'),

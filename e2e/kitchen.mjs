@@ -86,6 +86,21 @@ for (const mobile of [false, true]) {
     await checked('Zone de gătit', '5')
     await click('Blat')
     await checked('Material blat', 'Piatră gri')
+    for (const name of ['Nuc închis', 'Stejar auriu', 'Stejar deschis']) {
+      await choose('Material blat', name)
+      await checked('Material blat', name)
+      await choose('Direcția fibrei blatului', 'Față–spate')
+      await checked('Direcția fibrei blatului', 'Față–spate')
+      if (process.env.SHOTS && !mobile) {
+        await p.waitForTimeout(300)
+        await modal.screenshot({path:'private/across-'+name+'.png'})
+      }
+      await choose('Direcția fibrei blatului', 'Stânga–dreapta')
+      if (process.env.SHOTS && !mobile) {
+        await p.waitForTimeout(300)
+        await modal.screenshot({ path: 'private/worktop-' + name + '.png' })
+      }
+    }
     if (mobile) await p.setViewportSize({ width: 320, height: 680 })
     await p.waitForTimeout(500)
     assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1))
@@ -93,8 +108,8 @@ for (const mobile of [false, true]) {
     if (mobile) {
       await p.setViewportSize({ width: 844, height: 390 })
       await click('Recentrează previzualizarea')
-      await choose('Material blat', 'Lemn')
-      await checked('Material blat', 'Lemn')
+      await choose('Material blat', 'Lemn clasic')
+      await checked('Material blat', 'Lemn clasic')
       assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1))
       await p.setViewportSize({ width: 320, height: 680 })
     }

@@ -98,9 +98,16 @@ function basin(k: Kit, x: number, y: number, w: number, d: number, z: number, t:
   }
   k.cyl(a, b + 185, z + (o.tap === 'arc' ? 200 : 215), 15, 26, tap, { m: 'metal' })
 }
+const surfaceSkins: Record<string, Skin> = {
+  wood: 'counterWood',
+  walnut: 'counterWalnut',
+  honey: 'counterHoney',
+  pale: 'counterPale',
+  marble: 'counterMarble',
+  cement: 'matte',
+}
 function surface(k: Kit, w: number, d: number, h: number, t: number, o: Settings) {
-  const m: Skin =
-    o.top === 'wood' ? 'counterWood' : o.top === 'marble' ? 'counterMarble' : o.top === 'cement' ? 'matte' : 'counterStone'
+  const m = surfaceSkins[o.top] ?? 'counterStone'
   const slab = (x: number, y: number, a: number, b: number) => k.box(x, y, h - t, a, b, t, stoneColor(o.top), { m, r: 0 })
   if (o.insert === 'none') slab(0, 0, w, d)
   else {

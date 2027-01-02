@@ -3,7 +3,8 @@ import type * as T from 'three'
 import { equipment, productById } from '../catalog/products'
 import type { Item } from '../model/types'
 import { bedCover, draws, Kit } from './detail'
-import { materials } from './materials'
+import { config } from '../catalog/kitchen'
+import { itemMaterial } from './materials'
 
 export interface Piece { geometry: T.BufferGeometry; material: T.Material; shadow: boolean }
 const cache = new Map<string, Piece[]>()
@@ -21,10 +22,11 @@ export function itemPieces(i: Pick<Item, 'product' | 'w' | 'd' | 'h' | 'color' |
     const draw = loaded ? bedCover : draws[p.kind]
     if(i.kitchen) drawModule(k,p,size.w,size.d,size.h,i.color ?? p.color,i.kitchen)
     else draw(k, p, size.w, size.d, size.h, i.color ?? p.color)
+    const grain = i.kitchen && config(p.id, i.kitchen).topGrain
     out = [...k.out].filter(([, b]) => !b.empty).map(([skin, b]) => {
       const geometry = b.build()
       if (size !== i) geometry.scale(i.w / size.w, i.h / size.h, i.d / size.d)
-      return { geometry, material: materials[skin], shadow: !['glass', 'led', 'screen'].includes(skin) && i.h > 40 }
+      return { geometry, material: itemMaterial(skin, grain), shadow: !['glass', 'led', 'screen'].includes(skin) && i.h > 40 }
     })
     if (cache.size > 250) cache.clear()
     cache.set(key, out)

@@ -1,4 +1,7 @@
 import * as T from 'three'
+import walnutUrl from '../assets/worktop-walnut.webp'
+import honeyUrl from '../assets/worktop-honey.webp'
+import paleUrl from '../assets/worktop-pale.webp'
 import ashUrl from '../assets/ash.webp'
 import oakUrl from '../assets/oak.webp'
 import plasterUrl from '../assets/plaster.webp'
@@ -18,7 +21,7 @@ const std = (o: T.MeshStandardMaterialParameters) => surface({ vertexColors: tru
 const oak = texture(oakUrl, 0.75), ash = texture(ashUrl, 0.8), linen = cloth(4, 5.5, 13, 253), knit = cloth(8, 3.2, 26, 252), plaster = texture(plasterUrl, 0.7, false)
 // Aligned cabinets share a single texture projection, including the four sides of a cut-out.
 // Project on the GPU so moving a unit never rebuilds or duplicates its geometry.
-function continuous(material:T.Material) {
+function continuous(material:T.Material, direction: 'world' | 'along' | 'across' = 'world') {
   const compile=material.onBeforeCompile
   material.onBeforeCompile=(shader,renderer)=>{
     compile.call(material,shader,renderer)
@@ -26,7 +29,14 @@ function continuous(material:T.Material) {
       #include <uv_vertex>
       vec3 wpCounter = (modelMatrix * vec4(position, 1.)).xyz;
       vec3 nCounter = abs(mat3(modelMatrix) * normal);
+      ${direction === 'world' ? '' : `
+        // Project the common world origin onto each unit's axes. Keep real scale in the preview.
+        vec3 origin = modelMatrix[3].xyz;
+        wpCounter = position + vec3(dot(origin, normalize(modelMatrix[0].xyz)), origin.y, dot(origin, normalize(modelMatrix[2].xyz)));
+        nCounter = abs(normal);
+      `}
       vec2 uvCounter = nCounter.y > .5 ? wpCounter.xz : (nCounter.x > .5 ? wpCounter.zy : wpCounter.xy);
+      ${direction === 'across' ? 'uvCounter = uvCounter.yx;' : ''}
       #ifdef USE_MAP
         vMapUv = (mapTransform * vec3(uvCounter,1.)).xy;
       #endif
@@ -35,14 +45,31 @@ function continuous(material:T.Material) {
       #endif
     `)
   }
-  material.customProgramCacheKey=()=> 'counter'
+  material.customProgramCacheKey=()=> 'counter-' + direction
   return material
 }
 const stone=texture(stoneUrl,1.2),marble=texture(stoneUrl,.7)
+const perpendicular = new Map<T.Material, T.Material>()
+function timber(source: string | T.Texture, roughness: number) {
+  const map = typeof source === 'string' ? texture(source) : source
+  if (map !== oak) map.repeat.set(1 / 1.6, 1 / .8)
+  const make = () => std({ roughness, map, bumpMap: map, bumpScale: map === oak ? .5 : .16 })
+  // The legacy oak texture has its grain along V. The new maps run along U.
+  const along = continuous(make(), map === oak ? 'across' : 'along')
+  perpendicular.set(along, continuous(make(), map === oak ? 'along' : 'across'))
+  return along
+}
+export function itemMaterial(skin: Skin, grain?: string) {
+  const main = materials[skin]
+  return grain === 'across' ? perpendicular.get(main) ?? main : main
+}
 export const materials: Record<Skin, T.Material> = {
+  counterWalnut: timber(walnutUrl, .37),
+  counterHoney: timber(honeyUrl, .43),
+  counterPale: timber(paleUrl, .55),
   counterStone:continuous(std({roughness:.34,map:stone})),
   counterMarble:continuous(std({roughness:.2,map:marble})),
-  counterWood:continuous(std({roughness:.52,map:oak,bumpMap:oak,bumpScale:.5})),
+  counterWood: timber(oak, .52),
   matte: Object.assign(std({ roughness: 0.94, bumpMap: plaster, bumpScale: 0.5 }), { shadowSide: T.DoubleSide }),
   lacquer: std({ roughness: 0.42 }),
   wood: std({ color: new T.Color(0.95, 1, 1.15), roughness: 0.52, map: oak, bumpMap: oak, bumpScale: 0.5 }),

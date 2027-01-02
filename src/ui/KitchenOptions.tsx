@@ -21,6 +21,9 @@ import type { Item } from '../model/types'
 import { applyKitchen, kitchenPreview, useDesign, useHouse, type KitchenEdit } from '../state/store'
 import { Check, Rotate3D, SlidersHorizontal, RotateCcw } from 'lucide-react'
 import { productById, swatches } from '../catalog/products'
+import walnut from '../assets/worktop-walnut.webp'
+import honey from '../assets/worktop-honey.webp'
+import pale from '../assets/worktop-pale.webp'
 import oak from '../assets/oak.webp'
 import ash from '../assets/ash.webp'
 import stone from '../assets/stone.webp'
@@ -45,6 +48,7 @@ const labels: Record<Field, string> = {
   corner: 'Colț închis',
   waterfall: 'Blat pe lateral',
   top: 'Material blat',
+  topGrain: 'Direcția fibrei blatului',
   thickness: 'Grosime · mm',
   insert: 'Decupaj',
   bowl: 'Material chiuvetă',
@@ -91,9 +95,11 @@ const materialColors: Record<string, string> = {
   wood: '#b78551',
   ceramic: '#ece3d8',
 }
+const worktopMaps: Record<string, string> = { walnut, honey, pale, wood: oak, cement: plaster }
 const painted = ['k-hood', 'k-spot', 'k-rattan', 'k-mushroom', 'k-blind', 'k-bowls']
 function sample(key: Field, v: string, i: Item): CSSProperties | undefined {
   const o = config(i.product, i.kitchen)
+  if (key === 'topGrain') return sample('top', o.top, i)
   const front = v === 'match' ? o.front : v
   const isTop = key === 'top'
   const color = isTop
@@ -107,11 +113,7 @@ function sample(key: Field, v: string, i: Item): CSSProperties | undefined {
           : undefined
   if (!color) return
   const texture = isTop
-    ? v === 'wood'
-      ? oak
-      : v === 'cement'
-        ? plaster
-        : stone
+    ? (worktopMaps[v] ?? stone)
     : ['front', 'body', 'plinth'].includes(key)
       ? front === 'dark' || front === 'walnut'
         ? ash
@@ -123,6 +125,7 @@ function sample(key: Field, v: string, i: Item): CSSProperties | undefined {
         : null
   return {
     backgroundColor: color,
+    backgroundSize: isTop && ['walnut', 'honey', 'pale'].includes(v) ? '180% auto' : undefined,
     backgroundImage: texture
       ? 'url(' + texture + ')'
       : v === 'steel' || v === 'brass'
@@ -256,7 +259,7 @@ function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
                   v === 'original' ? change(list, () => ({ front: undefined }), 'original') : change(list, () => ({ [key]: v }))
                 }
               >
-                {background ? <span aria-hidden className={s.sample} style={background} /> : <SymbolView field={key} v={v} />}
+                {background ? <span aria-hidden className={s.sample} data-turn={key === 'topGrain' && (v === 'across') !== (config(list[0].product, list[0].kitchen).top === 'wood') || undefined} style={background} /> : <SymbolView field={key} v={v} />}
                 <span>{name}</span>
                 {active && illustrated && <Check aria-hidden className={s.check} />}
               </button>
@@ -371,6 +374,7 @@ function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
       paint.filter(i => tops.includes(i) || i.product === 'k-splash'),
       tops.length ? 'Material blat' : 'Placaj',
     ),
+    field('topGrain', tops.filter(i => ['wood','pale','honey','walnut'].includes(config(i.product,i.kitchen).top))),
     field('thickness', tops),
     field('waterfall', targets(...islands)),
   )
