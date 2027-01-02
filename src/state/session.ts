@@ -1,3 +1,4 @@
+import { readLighting } from '../light/settings'
 import { categories, type Category } from '../catalog/products'
 import { getHouse } from '../model/house'
 import type { Design, RoomId } from '../model/types'
@@ -39,7 +40,7 @@ function workspace(s: State) {
     showDims, measuring, selection, multi, replacing, details, incoming, preview } = s
   const active = s.variants.find(v => v.id === activeId)!
   return {
-    activeId, list: s.list, heat: s.heat, volumes: s.volumes, axes: s.axes, updated: active.updated, minutes: s.minutes, help: s.help, view, room, panel, walls, showDoors, splitWalk, pickObjects, fly, paintRoom, surface,
+    activeId, list: s.list, heat: s.heat, volumes: s.volumes, axes: s.axes, updated: active.updated, minutes: s.minutes, lighting: s.lighting, help: s.help, view, room, panel, walls, showDoors, splitWalk, pickObjects, fly, paintRoom, surface,
     showDims, measuring, selection, multi, replacing, details, incoming,
     preview: preview && { id: preview.setup.id, keepOwned: preview.keepOwned, origin: preview.origin },
     ids: active.design.items.map(i => i.id), filters, plan: cameras.plan, orbit: cameras.orbit,
@@ -80,6 +81,7 @@ function restore() {
   useStore.setState({
     list: !!saved.list, heat: !!saved.heat, volumes: saved.volumes ?? true, axes: !!saved.axes,
     help: saved.help ?? s.help,
+    lighting: readLighting(saved.lighting),
     minutes: Number.isInteger(saved.minutes) && saved.minutes >= 0 && saved.minutes < 1440 ? saved.minutes : 600,
     view, room: validRoom(saved.room), panel, walls, showDoors, splitWalk, pickObjects, fly,
     paintRoom: validRoom(saved.paintRoom), surface, showDims, measuring, details: details === 2 || details === 1 ? details : null,

@@ -67,7 +67,24 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
 
   useEffect(() => { frame.wake = invalidate; gl.shadowMap.autoUpdate = false; if (!software) plainReflections(scene, reflections(gl)); return () => { frame.wake = () => {} } }, [gl, scene, invalidate])
   const minutes = useStore(v => v.minutes)
-  const { sky, daylight } = useMemo(() => lightAt(minutes, walking), [minutes, walking])
+  const lighting = useStore(v => v.lighting)
+  const { sky, daylight } = useMemo(() => lightAt(minutes, walking, lighting.sun, lighting.lamps), [minutes, walking, lighting.sun, lighting.lamps])
+  useEffect(() => {
+    // Keep emitting surfaces in sync with the lamps sampled by the light worker.
+    const power = sky.lamps
+    const paper = materials.paper as T.MeshStandardMaterial
+    paper.emissiveIntensity = .68 * power
+    const led = materials.led as T.MeshBasicMaterial, glow = materials.glow as T.MeshBasicMaterial
+    led.color.setRGB(4.2, 3, 1.75).multiplyScalar(power).addScalar(.035)
+    glow.color.setRGB(2.6, 2.3, 1.8).multiplyScalar(power).addScalar(.035)
+    touch()
+  }, [sky])
+  useEffect(() => {
+    if (software) {
+      gl.domElement.style.filter = `brightness(${2 ** (lighting.exposure / 2.2)}) contrast(${1 + lighting.contrast/100})`
+    }
+    touch()
+  }, [gl, lighting])
   useMemo(() => { if (!software) gi.giOn.value = Math.max(1, gi.giOn.value) }, [])
   useEffect(() => {
     sun.color.setRGB(...sky.sunColor)
@@ -75,7 +92,7 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
     sunAt.copy(target.position).addScaledVector(new T.Vector3(...sky.sun), 16)
     sun.position.copy(sunAt)
     if (!walking) mirrorRoom.off(scene)
-    scene.environmentIntensity = 0.08 + 0.22 * daylight
+    scene.environmentIntensity = 0.06 + 0.27 * daylight
     scene.background = walking ? outside() : null
     scene.backgroundIntensity = (software ? 1 : 1.25) * daylight
     gl.shadowMap.needsUpdate = true
@@ -189,9 +206,9 @@ function Contents({ walking, active, host, onReady }: { walking: boolean; active
 
   return (
     <>
-      {software && <><hemisphereLight args={['#ffffff', walking ? '#eee7df' : '#d9cdbf', (walking ? 2.7 : 2.2) * (0.28 + 0.72 * daylight)]} /><directionalLight position={[-7, 6, -9]} intensity={0.35 * daylight} color="#dfe6ff" /></>}
+      {software && <><hemisphereLight args={[new T.Color().setRGB(1 + lighting.warmth/150, 1, 1 - lighting.warmth/110), walking ? '#eee7df' : '#d9cdbf', (walking ? 2.25 : 2) * daylight + sky.lamps * .62]} /><directionalLight position={[-7, 6, -9]} intensity={0.35 * daylight} color="#dfe6ff" /></>}
       <primitive object={sun} /><primitive object={target} />
-      {software ? <AdaptiveResolution /> : <Renderer sun={sun} daylight={daylight} />}
+      {software ? <AdaptiveResolution /> : <Renderer sun={sun} daylight={daylight} lighting={lighting} walking={walking} />}
       <House3D house={house} finishes={design.finishes} walls={walls} room={room} walking={walking} doors={doors} on={surfaces} marked={paintRoom && surface !== 'floor' && surface !== 'walls' ? { room: paintRoom, side: surface } : null} />
       <Checks3D />
       {warm && design.items.filter(i => !i.hidden).map((i) => <Item3D key={i.id} item={i} walking={walking} onGrab={grab} />)}

@@ -52,21 +52,28 @@ export function describe(house: House, items: Item[], finishes: Finishes, open: 
       continue
     }
     // Hidden light strips: under the shelf with editions and under kitchen cabinets.
-    const strip = i.living?.led === 'on' ? 3 : p.kind === 'collect' ? 5 : p.kind === 'upper' && p.cat === 'Bucătărie' && i.z > 1000 ? 1 : 0
-    const base = i.living?.led === 'on' ? mediaBase(i.h, i.living.mount ?? livingDefaults(p)?.mount) : 0
-    for (let s = 0; s < strip; s++) { const [x, z] = put(i.w * ((s + 0.5) / strip - 0.5), i.d / 2 - 60); lamps.push({ x, z, y: (i.z + base) / 1000 - 0.05, i: WARM.map((v) => v * 0.17 * sky.lamps) as RGB, down: true }) }
+    const media = i.living?.led === 'on'
+    const strip = media ? Math.min(12, Math.ceil(i.w / 240)) : p.kind === 'collect' ? 5 : p.kind === 'upper' && p.cat === 'Bucătărie' && i.z > 1000 ? 1 : 0
+    const base = media ? mediaBase(i.h, i.living?.mount ?? livingDefaults(p)?.mount) : 0
+    for (let s = 0; s < strip; s++) {
+      const [x, z] = put(i.w * ((s + 0.5) / strip - 0.5), i.d / 2 - 60)
+      const y = (i.z + base) / 1000 - (media ? .01 : .05)
+      if (y <= 0) continue
+      const power = (media ? .52 * i.w / (1000 * strip) : .17) * sky.lamps
+      lamps.push({ x, z, y, i: WARM.map(v => v * power) as RGB, down: true })
+    }
     const l = lampOf[p.kind]
     if (p.id === 'l-arc') {
       const r = Math.min(i.w*.19,i.d*.48), [x,z] = put(i.w/2-r,0)
       lamps.push({x,z,y:(i.z+i.h*.85-r-20)/1000,i:WARM.map(v=>v*sky.lamps) as RGB,down:true})
     } else if (l) { const big = Math.min(1.3, Math.max(0.45, i.w / 450)), k = l[1] * sky.lamps * big; lamps.push({ x: i.x / 1000, z: i.y / 1000, y: (i.z + i.h * l[0]) / 1000, i: WARM.map((v) => v * k) as RGB, down: l[2] }) }
   }
-  // Rooms without a window, and the far end of the living room, have a ceiling light on.
+  // Only windowless rooms have implicit ceiling lights.
   for (const r of house.rooms) {
     if (r.id === 'balcon' || r.id.startsWith('debara')) continue
-    const windowed = ['living', 'dormitor', 'bucatarie'].includes(r.id), k = r.id === 'living' ? 1.5 : windowed ? 0 : 1.5
-    if (k && !open) lamps.push({ x: (r.x + r.w / 2) / 1000, z: (r.y + r.d * (windowed ? 0.24 : 0.5)) / 1000, y: H - 0.12, i: WARM.map((v, n) => (v + [0, 0.08, 0.17][n]) * k * sky.lamps) as RGB })
+    const windowed = ['living', 'dormitor', 'bucatarie'].includes(r.id), k = windowed ? 0 : 1.5
+    if (k && !open && sky.lamps > 0) lamps.push({ x: (r.x + r.w / 2) / 1000, z: (r.y + r.d * 0.5) / 1000, y: H - 0.12, i: WARM.map((v, n) => (v + [0, 0.08, 0.17][n]) * k * sky.lamps) as RGB })
   }
   const b = house.bounds
-  return { shell, blocks, lamps, rooms, ceiling: H, min: [b.x / 1000 - 0.1, b.y / 1000 - 0.1], max: [(b.x + b.w) / 1000 + 0.1, (b.y + b.d) / 1000 + 0.1], open, sun: sky.sun, sunColor: sky.sunColor, sky: sky.sky, horizon: sky.horizon, ground: sky.ground, ...quality }
+  return { shell, blocks, lamps: sky.lamps ? lamps : [], rooms, ceiling: H, min: [b.x / 1000 - 0.1, b.y / 1000 - 0.1], max: [(b.x + b.w) / 1000 + 0.1, (b.y + b.d) / 1000 + 0.1], open, sun: sky.sun, sunColor: sky.sunColor, sky: sky.sky, horizon: sky.horizon, ground: sky.ground, ...quality }
 }

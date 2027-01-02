@@ -1,3 +1,4 @@
+import type { Lighting } from '../light/settings'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as T from 'three'
@@ -19,10 +20,10 @@ export const sunAt = new T.Vector3(3.4, 9.6, 12.6)
 
 const vertexShader = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}'
 const shading = /* glsl */ `
-uniform sampler2D colorTex, depthTex; uniform mat4 inv; uniform vec2 res; uniform float phase, weight, reach, moving; uniform vec3 exposure; uniform int taps; uniform vec3 bgA, bgB; varying vec2 v;
+uniform sampler2D colorTex, depthTex; uniform mat4 inv; uniform vec2 res; uniform float phase, weight, reach, moving; uniform vec3 exposure; uniform float contrast; uniform int taps; uniform vec3 bgA, bgB; varying vec2 v;
 vec3 at(vec2 p){ vec4 a = inv * vec4(p*2.-1., texture2D(depthTex, p).r*2.-1., 1.); return a.xyz/a.w; }
 /** Film-like response: deep shadows, soft highlights. */
-vec3 film(vec3 x){ x *= exposure; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec3 film(vec3 x){ x = max(x * exposure, vec3(0.)); x *= pow(max(.001, dot(x, vec3(.2126,.7152,.0722))) / .22, contrast); return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 void main(){
   vec4 c = texture2D(colorTex, v);
   float depth = texture2D(depthTex, v).r;
@@ -43,7 +44,7 @@ void main(){
       dir = mat2(-.737, .676, -.676, -.737) * dir;
       vec3 d = at(v + dir * r * vec2(res.y/res.x, 1.) / max(.5, -p.z)) - p;
       float l = length(d);
-      ao += max(0., dot(n, d)/(l + .0001) - .08) * max(0., 1. - l * 2.1);
+      ao += max(0., dot(n, d)/(l + .0001) - .08) * max(0., 1. - l * 1.75);
     }
     ao /= float(taps);
     // A gap thinner than a few pixels is hit by some pixels and missed by others: shaded, it would turn into a dotted line.
@@ -53,7 +54,7 @@ void main(){
       ao = min(ao, .24);
     }
   }
-  vec3 rgb = film(c.rgb) * (moving > .5 ? 1. : max(.3, 1. - ao * 2.2));
+  vec3 rgb = film(c.rgb) * (moving > .5 ? 1. : max(.3, 1. - ao * 2.65));
   vec3 bg = mix(bgA, bgB, smoothstep(.1, 1., distance(v, vec2(.5, .75))));
   gl_FragColor = vec4(rgb + bg * (1. - c.a), moving > .5 ? ao : weight);
 }`
@@ -69,28 +70,29 @@ void main(){
       vec2 p = v + (vec2(float(i), float(j)) - 1.5) / res; float w = max(0., 1. - abs(far(p) - here) / (.02 + here * .03));
       sum += texture2D(map, p).a * w; n += w;
     }
-    c *= max(.3, 1. - sum / n * 2.2);
+    c *= max(.3, 1. - sum / n * 2.65);
   }
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }`
 
 /** The eye adapts to the room it is in, but not fully: a hall still feels darker than a sunny room. */
-function exposure(p: T.Vector3, out: T.Vector3) {
+function exposure(p: T.Vector3, out: T.Vector3, walking: boolean) {
   let mean = 0, near = 1, tint = [1, 1, 1]
   for (const r of levels.rooms) { const d = Math.max(r.min[0] - p.x, p.x - r.max[0], r.min[2] - p.z, p.z - r.max[2], p.y - r.max[1]); if (d < near) { near = d; mean = r.mean; tint = r.tint } }
-  const k = mean ? 1.3 * Math.pow(mean, -0.72) : 0.62
+  const k = mean ? walking ? Math.min(7, 1.06 * Math.pow(mean, -0.59)) : 1.3 * Math.pow(mean, -0.72) : 0.62
   // Like a camera, it also takes out part of the colour of the light.
-  out.set(k * tint[0] ** -0.78, k, k * tint[2] ** -0.78)
+  const balance = walking ? -0.47 : -0.78
+  out.set(k * tint[0] ** balance, k, k * tint[2] ** balance)
 }
-export function Renderer({ sun, daylight }: { sun: T.DirectionalLight; daylight: number }) {
+export function Renderer({ sun, daylight, lighting, walking }: { sun: T.DirectionalLight; daylight: number; lighting: Lighting; walking: boolean }) {
   const { gl, scene, camera, invalidate } = useThree(), size = useThree((s) => s.size)
   const r = useMemo(() => {
     const target = (samples: number) => ({ color: new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples, depthTexture: new T.DepthTexture(4, 4) }), sum: new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false }) })
     const plane = new T.PlaneGeometry(2, 2)
     const shade = new T.ShaderMaterial({ vertexShader, fragmentShader: shading, defines: { TAPS: coarse ? 12 : 20 }, transparent: true, depthTest: false, depthWrite: false, uniforms: {
       colorTex: { value: null }, depthTex: { value: null }, inv: { value: new T.Matrix4() }, res: { value: new T.Vector2() }, phase: { value: 0 }, weight: { value: 1 }, reach: { value: 0.3 }, exposure: { value: new T.Vector3(1, 1, 1) }, moving: { value: 0 }, taps: { value: 12 },
-      bgA: { value: new T.Color('#fbfafd') }, bgB: { value: new T.Color('#dcd8e6') },
+      contrast: { value: 0 }, bgA: { value: new T.Color('#fbfafd') }, bgB: { value: new T.Color('#dcd8e6') },
     } })
     const show = new T.ShaderMaterial({ vertexShader, fragmentShader: output, uniforms: { map: { value: null }, depthTex: { value: null }, res: { value: new T.Vector2() }, range: { value: new T.Vector2() }, moving: { value: 0 } }, depthTest: false, depthWrite: false })
     return {
@@ -110,7 +112,7 @@ export function Renderer({ sun, daylight }: { sun: T.DirectionalLight; daylight:
     const now = performance.now(); camera.updateMatrixWorld()
     const navigating = !r.view.equals(camera.matrixWorld) || !r.proj.equals(camera.projectionMatrix)
     const changed = r.seen !== frame.version || navigating
-    exposure(camera.position, r.goal); if (!r.eye.x) r.eye.copy(r.goal)
+    exposure(camera.position, r.goal, walking); if (!r.eye.x) r.eye.copy(r.goal)
     const adapting = r.eye.distanceTo(r.goal) > 0.01 * r.goal.y; if (adapting) { r.eye.lerp(r.goal, 0.12); invalidate() }
     if (changed || adapting) {
       const gap = now - r.last; r.last = now
@@ -125,7 +127,7 @@ export function Renderer({ sun, daylight }: { sun: T.DirectionalLight; daylight:
       clearTimeout(r.timer); r.timer = window.setTimeout(() => invalidate(), 130)
     } else if (now - r.last >= 120 && r.n < FRAMES) {
       if (r.n === 0 && scene.background) mirrorRoom.update(gl, scene, camera.position)
-      const k = r.n * 2.399963, d = Math.sqrt((r.n + 0.5) / FRAMES) * 0.75
+      const k = r.n * 2.399963, d = Math.sqrt((r.n + 0.5) / FRAMES) * (1.15 - .48 * lighting.sun / 100)
       sun.position.set(sunAt.x + Math.cos(k) * d * 0.8, sunAt.y + Math.sin(k) * d * 0.6, sunAt.z); gl.shadowMap.needsUpdate = true
       draw(r.still, STILL, r.n++)
       if (r.n < FRAMES) invalidate()
@@ -140,7 +142,10 @@ export function Renderer({ sun, daylight }: { sun: T.DirectionalLight; daylight:
     const cam = camera as T.PerspectiveCamera, u = r.shade.uniforms
     // Limit automatic gain and white balance after sunset, even in rooms with lamps.
     const dusk = 1 - Math.min(1, daylight)
-    u.exposure.value.copy(r.eye)
+    u.contrast.value = lighting.contrast / 100
+    u.exposure.value.copy(r.eye).multiplyScalar(2 ** lighting.exposure)
+    u.exposure.value.x *= 2 ** (lighting.warmth / 120)
+    u.exposure.value.z *= 2 ** (-lighting.warmth / 85)
     u.exposure.value.x *= 1 - 0.43 * dusk
     u.exposure.value.y *= 1 - 0.56 * dusk
     u.exposure.value.z *= 1 - 0.64 * dusk
@@ -148,7 +153,7 @@ export function Renderer({ sun, daylight }: { sun: T.DirectionalLight; daylight:
     gl.setClearColor(0, 0); gl.setRenderTarget(t.color); gl.clear(); gl.render(scene, cam)
     u.colorTex.value = t.color.texture; u.depthTex.value = t.color.depthTexture; u.inv.value.copy(cam.projectionMatrixInverse); u.res.value.set(w, h)
     // The shading radius is about 30 cm in the room, whatever the lens.
-    u.reach.value = 0.3 * cam.projectionMatrix.elements[5] * 0.5; u.phase.value = n * 1.41; u.weight.value = 1 / (n + 1)
+    u.reach.value = 0.38 * cam.projectionMatrix.elements[5] * 0.5; u.phase.value = n * 1.41; u.weight.value = 1 / (n + 1)
     const m = r.show.uniforms; u.moving.value = m.moving.value = still ? 0 : 1; u.taps.value = coarse ? 8 : still ? 20 : 12; m.res.value.set(w, h); m.range.value.set(cam.near, cam.far); m.depthTex.value = t.color.depthTexture
     r.shade.blending = still ? T.NormalBlending : T.NoBlending
     if (still) cam.clearViewOffset()

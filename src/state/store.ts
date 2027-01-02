@@ -1,3 +1,4 @@
+import { defaults, type Lighting } from '../light/settings'
 import { create } from 'zustand'
 import type { Design, Finish, Item, Overrides, RoomId, Side, Surface } from '../model/types'
 import { productById, type Product } from '../catalog/products'
@@ -49,6 +50,7 @@ interface State {
   /** Camera used by the 3D pane in split view. */
   splitWalk: boolean
   panel: Panel
+  lighting: Lighting
   minutes: number
   walls: 'auto' | 'low' | 'high'
   /** Door leaves in 3D and in the tour. Hidden they leave the openings free. */
@@ -89,7 +91,7 @@ function restore(): Pick<State, 'variants' | 'activeId'> {
 export const useStore = create<State>(() => ({
   cloud: false, list: false, copied: 0, marquee: false, axes: false, heat: false, volumes: true,
   ...restore(), incoming: null, preview: null, saving: 'saved', past: [], future: [], selection: [], multi: false, replacing: false, details: null, room: null,
-  view: 'walk', tourFull: false, minutes: 600, fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
+  view: 'walk', tourFull: false, minutes: 600, lighting: defaults, fly: false, splitWalk: false, panel: null, walls: 'auto', showDoors: false, pickObjects: false, help: true, paintRoom: null, surface: 'walls', dimFocus: null, showDims: true, measuring: false, dragging: false, toast: null,
 }))
 const { getState: get, setState: set } = useStore
 const HELP = 'titan-studio.help'

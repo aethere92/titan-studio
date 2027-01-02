@@ -51,7 +51,13 @@ export function lit<M extends T.Material>(m: M): M {
         if (giOn > .5) {
           #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
             // Reflections are as bright as the light that actually reaches this place.
-            radiance *= clamp(dot(giE, ${lum}) / max(.001, dot(irradiance - giKeep, ${lum})), 0., 1.6);
+            float localLight = dot(giE, ${lum});
+            float envLight = max(.001, dot(irradiance - giKeep, ${lum}));
+            // Preserve a window highlight on polished surfaces. Rough reflections
+            // pick up more of the colour of the surrounding walls and floor.
+            float gain = clamp(localLight / envLight, 0., 1.6);
+            vec3 tint = clamp(giE / max(.001, localLight), vec3(.55), vec3(1.55));
+            radiance *= mix(sqrt(gain), gain, material.roughness) * mix(vec3(1.), tint, .32 * material.roughness);
           #endif
           irradiance = giKeep;
         }`)

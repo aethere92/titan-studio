@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { bake } from '../src/light/bake'
 import { describe as input } from '../src/light/describe'
+import { defaults, presets, readLighting } from '../src/light/settings'
 import { DAY, lightAt } from '../src/light/sky'
 import { buildHouse } from '../src/model/house'
 import { exampleDesign } from '../src/state/seed'
@@ -24,4 +25,31 @@ it('ora schimbă direcția umbrelor, intensitatea cerului și iluminatul interio
     expect(lightAt(0, walk)).toEqual(dark)
     for (let t = 0; t < 1440; t += 15) expect(Math.hypot(...lightAt(t, walk).sky.sun)).toBeCloseTo(1)
   }
+})
+
+it('preseturile folosesc ore și reglaje disponibile în panou', () => {
+  for (const { minutes, ...settings } of Object.values(presets)) {
+    expect(minutes % 15).toBe(0)
+    expect(readLighting(settings)).toEqual(settings)
+  }
+  expect(readLighting()).toEqual(defaults)
+  expect(readLighting({ lamps: -10, warmth: NaN, exposure: 5 })).toEqual({ ...defaults, lamps: 0, exposure: 1.5 })
+})
+
+it('lumina difuză păstrează cerul, elimină soarele direct și permite stingerea lămpilor', () => {
+  const { sky } = lightAt(720, true, 0, 0)
+  expect(sky.sunColor).toEqual([0, 0, 0])
+  expect(sky.sky[0]).toBeGreaterThan(lightAt(720, true).sky.sky[0])
+  const q = input(h, d.items, d.finishes, false, sky, { rays: 48, spacing: .35 })
+  expect(q.lamps).toHaveLength(0)
+  expect(q.blocks.some(b => b.e)).toBe(false)
+  const scene = bake(q)
+  expect(scene.regions.every(r => r.tint.every(v => Number.isFinite(v) && v > 0))).toBe(true)
+  expect(scene.data.every(v => Number.isFinite(v) && v >= 0)).toBe(true)
+})
+
+it('livingul gol nu primește lumină artificială de la o sursă invizibilă', () => {
+  const q = input(h, [], d.finishes, false, DAY, { rays: 48, spacing: .35 })
+  const r = q.rooms[h.rooms.findIndex(room => room.id === 'living')]
+  expect(q.lamps.some(l => l.x > r.min[0] && l.x < r.max[0] && l.z > r.min[2] && l.z < r.max[2])).toBe(false)
 })

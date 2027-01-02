@@ -20,7 +20,7 @@ const noon: Sky = {
   horizon: [2.5, 2.65, 2.75], ground: [0.72, 0.72, 0.63], lamps: 0.6,
 }
 
-export function lightAt(minutes: number, walking: boolean) {
+export function lightAt(minutes: number, walking: boolean, sun = 100, lamps = 100) {
   const hour = minutes / 60, morning = Math.min(hour, 26 - hour)
   const keys: [number, Sky, number][] = [[5, night, 0.035], [7, golden, 0.58], [10, DAY, 1], [13, noon, 1.16]]
   const i = Math.max(1, keys.findIndex(([time]) => time >= morning))
@@ -35,6 +35,15 @@ export function lightAt(minutes: number, walking: boolean) {
   const sky: Sky = {
     sun: unit(hour > 13 ? Math.abs(x) : x, y, z), sunColor: rgb('sunColor'), sky: rgb('sky'),
     horizon: rgb('horizon'), ground: rgb('ground'), lamps: mix(a.lamps, b.lamps) * (walking ? 1 : 0.25),
+  }
+  const direct = sun / 100
+  sky.lamps *= lamps / 100
+  for (let j = 0; j < 3; j++) {
+    // Overcast light reaches the whole window, without a sharp sun patch.
+    const diffuse = sky.sunColor[j] * (1 - direct) * .14
+    sky.sky[j] += diffuse
+    sky.horizon[j] += diffuse * .65
+    sky.sunColor[j] *= direct
   }
   return { sky, daylight: mix(lo, hi) }
 }

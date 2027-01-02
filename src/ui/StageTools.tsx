@@ -1,5 +1,6 @@
-import { DropdownMenu as M, Popover as P } from 'radix-ui'
-import { Axis3D, PersonStanding, Scan, Sun, Sunrise, Sunset, Moon, BrickWall, Check, ChevronDown, CircleHelp, DoorClosed, DoorOpen, Footprints, MapPin, MousePointerClick, Orbit, PencilRuler, Plane, Ruler } from 'lucide-react'
+import { DayTime } from './DayTime'
+import { DropdownMenu as M } from 'radix-ui'
+import { Axis3D, PersonStanding, Scan, BrickWall, Check, ChevronDown, CircleHelp, DoorClosed, DoorOpen, Footprints, MapPin, MousePointerClick, Orbit, PencilRuler, Plane, Ruler } from 'lucide-react'
 import { area, roomAt } from '../model/house'
 import type { RoomId } from '../model/types'
 import { cm, m2 } from '../model/units'
@@ -74,29 +75,5 @@ export function RoomPicker({ walking = false }: { walking?: boolean }) {
         </M.RadioGroup>
       </M.Content></M.Portal>
     </M.Root>
-  )
-}
-
-const periods = [
-  [7, 'Dimineață', Sunrise], [13, 'Prânz', Sun], [19, 'Apus', Sunset], [22, 'Noapte', Moon],
-] as const
-
-function DayTime() {
-  const minutes = useStore(v => v.minutes), hour = Math.floor(minutes / 60)
-  const time = [hour, minutes % 60].map(n => String(n).padStart(2, '0')).join(':')
-  const Icon = hour < 6 || hour >= 21 ? Moon : hour < 10 ? Sunrise : hour < 17 ? Sun : Sunset
-  return (
-    <P.Root>
-      <P.Trigger asChild><Btn className={s.clock} title="Ora zilei" aria-label={`Ora zilei, ${time}`}><Icon /><span>{time}</span></Btn></P.Trigger>
-      <P.Portal>
-        <P.Content aria-label="Lumina în apartament" className={s.light} align="start" sideOffset={8} collisionPadding={8}>
-          <div><strong>Ora zilei</strong><output>{time}</output></div>
-          <input type="range" min={0} max={1425} step={15} value={minutes} aria-label="Ora zilei" aria-valuetext={time} onChange={e => useStore.setState({ minutes: e.target.valueAsNumber })} />
-          <div>{periods.map(([h, label, Symbol]) => (
-            <button type="button" key={h} aria-pressed={minutes === h * 60} onClick={() => useStore.setState({ minutes: h * 60 })}><Symbol />{label}</button>
-          ))}</div>
-        </P.Content>
-      </P.Portal>
-    </P.Root>
   )
 }

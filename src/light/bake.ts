@@ -83,7 +83,7 @@ export function bake(q: BakeInput): BakeOutput {
   const sun = q.sun, sunlit = (x: number, y: number, z: number) => !cast(x, y, z, sun[0], sun[1], sun[2], 1e9)
   const lampAt = (l: Lamp, x: number, y: number, z: number, n: number[] | null, out: number[], o: number) => {
     const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 60 || l.i[0] < d2 * 0.004) return
-    const d = Math.sqrt(d2), ux = dx / d, uy = dy / d, uz = dz / d; if (l.down && uy < 0.05) return
+    const d = Math.max(.001, Math.sqrt(d2)), ux = dx / d, uy = dy / d, uz = dz / d; if (l.down && uy < 0.05) return
     if (n && ux * n[0] + uy * n[1] + uz * n[2] <= 0) return
     if (d > 0.3 && cast(x, y, z, ux, uy, uz, d - 0.22)) return
     const f = (l.down ? Math.min(1, uy * 1.4) : 1) / Math.max(d2, 0.06)
@@ -116,7 +116,9 @@ export function bake(q: BakeInput): BakeOutput {
     const cell = Math.floor((x - x0) / CELL) + nx * (Math.floor((y - y0) / ch) + ny * Math.floor((z - z0) / CELL))
     if (grid[cell]) { state[p] = 2; continue }
     state[p] = 1; tmp.fill(0)
-    for (const l of q.lamps) lampAt(l, x, y, z, null, tmp, 0)
+    // Low cabinet strips may sit below the centre of the bottom grid cell.
+    // Sample their contribution near the floor so they still illuminate it.
+    for (const l of q.lamps) lampAt(l, x, j === 0 && l.down && l.y < .35 ? .025 : y, z, null, tmp, 0)
     for (let r = 0; r < N; r++) {
       const dx = dirs[r * 3], dy = dirs[r * 3 + 1], dz = dirs[r * 3 + 2]
       if (cast(x, y, z, dx, dy, dz, 1e9)) { rays[p * N + r] = face(); continue }
@@ -184,11 +186,11 @@ export function bake(q: BakeInput): BakeOutput {
   for (const g of regions) {
     let sum = 0, n = 0; const all = [0, 0, 0]
     for (let k = 0; k < g.res[2]; k++) for (let j = 0; j < sy; j++) for (let i = 0; i < g.res[0]; i++) { const p = index(g, i, j, k); if (state[p] === 1) for (let s = p * 18; s < p * 18 + 18; s += 3) { sum += Math.log(0.001 + 0.3 * light[s] + 0.59 * light[s + 1] + 0.11 * light[s + 2]); n++; for (let h = 0; h < 3; h++) all[h] += Math.sqrt(light[s + h]) } }
-    const mean = (g.mean = n ? Math.exp(sum / n) : 0.1); g.tint = [(all[0] / all[1]) ** 2, 1, (all[2] / all[1]) ** 2]
+    const mean = (g.mean = n ? Math.exp(sum / n) : 0.1); g.tint = all[1] > 0 ? [Math.max(.01, all[0] / all[1]) ** 2, 1, Math.max(.01, all[2] / all[1]) ** 2] : [1, 1, 1]
     for (let k = 0; k < g.res[2]; k++) for (let j = 0; j < sy; j++) for (let i = 0; i < g.res[0]; i++) {
       const p = index(g, i, j, k)
       // As a camera with a wide range would: dark corners are lifted a little, bright ones held back.
-      for (let a = 0; a < 6; a++) { const o = (i + g.x + sx * (j + sy * (k + sz * a))) * 4, s = p * 18 + a * 3, m = Math.pow(mean / (0.004 + 0.3 * light[s] + 0.59 * light[s + 1] + 0.11 * light[s + 2]), 0.4); data[o] = light[s] * m; data[o + 1] = light[s + 1] * m; data[o + 2] = light[s + 2] * m; data[o + 3] = 1 }
+      for (let a = 0; a < 6; a++) { const o = (i + g.x + sx * (j + sy * (k + sz * a))) * 4, s = p * 18 + a * 3, m = Math.pow(mean / (0.004 + 0.3 * light[s] + 0.59 * light[s + 1] + 0.11 * light[s + 2]), q.open ? 0.4 : 0.16); data[o] = light[s] * m; data[o + 1] = light[s + 1] * m; data[o + 2] = light[s + 2] * m; data[o + 3] = 1 }
     }
   }
   return { data, size: [sx, sy, sz * 6], regions }
