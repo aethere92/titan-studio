@@ -1,3 +1,4 @@
+import { cane, artwork, carpet } from './livingTextures'
 import * as T from 'three'
 import walnutUrl from '../assets/worktop-walnut.webp'
 import honeyUrl from '../assets/worktop-honey.webp'
@@ -64,6 +65,13 @@ export function itemMaterial(skin: Skin, grain?: string) {
   return grain === 'across' ? perpendicular.get(main) ?? main : main
 }
 export const materials: Record<Skin, T.Material> = {
+  cane: std({map:cane(),roughness:.8}),
+  sheer: std({map:linen,transparent:true,opacity:.43,depthWrite:false,side:T.DoubleSide}),
+  vintage: std({map:carpet(true),roughness:1}),
+  geo: std({map:carpet(false),roughness:1}),
+  sand: std({map:artwork('sand'),roughness:1}),
+  dusk: std({map:artwork('dusk'),roughness:1}),
+  sage: std({map:artwork('sage'),roughness:1}),
   counterWalnut: timber(walnutUrl, .37),
   counterHoney: timber(honeyUrl, .43),
   counterPale: timber(paleUrl, .55),

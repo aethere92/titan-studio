@@ -6,7 +6,7 @@ import { Builder } from '../builder'
 import { coverOf, SPINES, type Skin } from '../skins'
 
 export type V3 = [number, number, number]
-export type Draw = (k: Kit, p: Product, w: number, d: number, h: number, color: string) => void
+export type Draw = (k: Kit, p: Product, w: number, d: number, h: number, color: string, living?: import('../../catalog/living').Living) => void
 export { shade }
 export const INK = '#26272a', STEEL = '#c3c6ca', BRASS = '#b59869', PORCELAIN = '#f6f4ef', LINEN = '#ece5d8', DARK = '#3a3636'
 /** Repeatable random numbers: the same object looks the same every time. */

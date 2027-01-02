@@ -2,27 +2,36 @@ import { chaiseWidth } from '../../catalog/products'
 import { DARK, INK, shade, skinOf, type Draw, type Kit } from './kit'
 
 const welt = (k: Kit, x: number, y: number, z: number, w: number, d: number, color: string) => k.tube([[x + 26, y, z], [x + w - 26, y, z], [x + w, y + 26, z], [x + w, y + d - 26, z], [x + w - 26, y + d, z], [x + 26, y + d, z], [x, y + d - 26, z], [x, y + 26, z]], 3.2, shade(color, 0.86), 'fabric', true)
-export const sofa: Draw = (k, p, w, d, h, color) => {
+export const sofa: Draw = (k, p, w, d, h, color, living) => {
+  const m = living?.textile ?? 'fabric'
   const main = p.short ?? d, seat = Math.min(p.seat ?? 440, h - 150), one = p.kind === 'armchair', arm = Math.min(w * 0.2, p.arm ?? (one ? 110 : 150)), back = Math.min(230, main * 0.27), leg = Math.min(p.leg ?? 90, seat - 200)
   const armH = Math.min(h - 90, seat + 170), n = p.seats ?? 2, inner = w - 2 * arm, chaise = p.kind === 'corner' ? chaiseWidth(p, w) : 0, left = !!p.left, c = color, pad = shade(c, 1.06)
-  const foot = (x: number, y: number) => k.rod([x, y, 0], [x, y, leg + 20], 13, '#a67c4f', 'wood', 19)
+  const foot = (x: number, y: number) => k.rod([x, y, 0], [x, y, leg + 20], 13, living?.feet === 'black' ? INK : living?.feet === 'dark' ? '#573925' : '#a67c4f', living?.feet === 'black' ? 'metal' : 'wood', 19)
   for (const [x, y] of [[70, 70], [w - 70, 70], [70, (chaise && left ? d : main) - 80], [w - 70, (chaise && !left ? d : main) - 80], ...(chaise ? [[left ? chaise - 60 : w - chaise + 60, d - 80]] : [])]) foot(x, y)
-  k.soft(6, 6, leg, w - 12, main - 22, seat - leg - 118, shade(c, 0.95), { r: 24, crown: 0, wrinkle: 0.6 }); if (chaise) k.soft(left ? 6 : w - chaise + 6, main - 80, leg, chaise - 12, d - main + 64, seat - leg - 118, shade(c, 0.95), { r: 24, crown: 0, wrinkle: 0.6 })
-  k.soft(4, 0, leg, w - 8, back * 0.62, h - leg - 70, c, { r: 46, crown: 4 })
-  const side = (x: number, len: number) => { k.soft(x, 0, leg, arm, len, armH - leg, c, { r: Math.min(60, arm * 0.42), crown: 8 }); welt(k, x + 8, 10, leg + 26, arm - 16, len - 20, c) }
+  k.soft(6, 6, leg, w - 12, main - 22, seat - leg - 118, shade(c, 0.95), { m, r: 24, crown: 0, wrinkle: 0.6 }); if (chaise) k.soft(left ? 6 : w - chaise + 6, main - 80, leg, chaise - 12, d - main + 64, seat - leg - 118, shade(c, 0.95), { m, r: 24, crown: 0, wrinkle: 0.6 })
+  k.soft(4, 0, leg, w - 8, back * 0.62, h - leg - 70, c, { m, r: 46, crown: 4 })
+  const side = (x: number, len: number) => { k.soft(x, 0, leg, arm, len, armH - leg, c, { m, r: Math.min(60, arm * 0.42), crown: 8 }); welt(k, x + 8, 10, leg + 26, arm - 16, len - 20, c) }
   side(0, chaise && left ? main * 0.98 : main); side(w - arm, chaise && !left ? main * 0.98 : main)
   for (let i = 0; i < n; i++) {
     const cw = inner / n, long = chaise && i === (left ? 0 : n - 1), x = arm + i * cw, len = (long ? d : main) - back + 6
-    k.soft(x + 3, back - 16, seat - 135, cw - 6, len, 135, pad, { r: 42, crown: 16, wrinkle: 3 }); welt(k, x + 8, back - 8, seat - 62, cw - 16, len - 12, pad)
-    k.soft(x + 8, back - 95, seat - 16, cw - 16, 185, h - seat + 6, pad, { r: 66, crown: 6, wrinkle: 4, tilt: -0.13 })
+    k.soft(x + 3, back - 16, seat - 135, cw - 6, len, 135, pad, { m, r: 42, crown: 16, wrinkle: 3 }); welt(k, x + 8, back - 8, seat - 62, cw - 16, len - 12, pad)
+    k.soft(x + 8, back - 95, seat - 16, cw - 16, 185, h - seat + 6, pad, { m, r: 66, crown: 6, wrinkle: 4, tilt: -0.13 })
   }
   // Loose cushions and a folded blanket.
   const accent = ['#8b9480', '#b9674a', '#d9c9a9', '#5d6f73', '#efe7d6']
   if (!one && w > 1500) {
     const a = Math.floor(k.rnd() * 5), s = Math.min(440, h - seat + 90), y = back + 92, z = seat + s * 0.43
-    k.pillow(arm + 210, y, z, s, s, 165, accent[a], Math.PI / 2 - 0.36, 0.3); k.pillow(w - arm - 215, y, z, s, s, 165, accent[(a + 2) % 5], Math.PI / 2 - 0.36, -0.34, 'knit'); k.pillow(w - arm - 470, y + 26, z - 40, s * 1.05, s * 0.66, 130, accent[(a + 4) % 5], Math.PI / 2 - 0.42, -0.08)
+    const cushions = living?.pillows === 'olive' ? ['#778158', '#b56040', '#e4d6bb']
+      : living?.pillows === 'cognac' ? ['#bb7447', '#f2e7cd', '#97603f']
+      : [accent[a], accent[(a + 2) % 5], accent[(a + 4) % 5]]
+    if (living?.pillows !== 'none') {
+      k.pillow(arm + 210, y, z, s, s, 165, cushions[0], Math.PI / 2 - 0.36, 0.3)
+      k.pillow(w - arm - 215, y, z, s, s, 165, cushions[1], Math.PI / 2 - 0.36, -0.34, 'knit')
+      k.pillow(w - arm - 470, y + 26, z - 40, s * 1.05, s * 0.66, 130, cushions[2], Math.PI / 2 - 0.42, -0.08)
+    }
+    if (living?.throw === 'none') return
     const bx = left || !chaise ? w - arm * 0.5 : arm * 0.5, bw = Math.min(arm + 60, 230)
-    for (let q = 0; q < 2; q++) k.sheet(8, 40, (u, v) => { const t = v * 2 - 1, over = Math.abs(t), px = bx + t * (arm / 2 + 14), drop = Math.max(0, over - 0.62) / 0.38; return [bx + Math.sign(t) * Math.min(Math.abs(px - bx) * 1.4, arm / 2 + 9 + q * 4), main * 0.44 + (u - 0.5) * (330 - q * 24) + 3 * Math.sin(v * 9 + u * 7), armH + 12 + q * 5 + 2 * Math.sin(u * 19) - drop * (250 + (t < 0 ? 60 : 0) - q * 30)] }, q ? '#cdbb9c' : '#e2d5bd', 'knit')
+    for (let q = 0; q < 2; q++) k.sheet(8, 40, (u, v) => { const t = v * 2 - 1, over = Math.abs(t), px = bx + t * (arm / 2 + 14), drop = Math.max(0, over - 0.62) / 0.38; return [bx + Math.sign(t) * Math.min(Math.abs(px - bx) * 1.4, arm / 2 + 9 + q * 4), main * 0.44 + (u - 0.5) * (330 - q * 24) + 3 * Math.sin(v * 9 + u * 7), armH + 12 + q * 5 + 2 * Math.sin(u * 19) - drop * (250 + (t < 0 ? 60 : 0) - q * 30)] }, living?.throw === 'ivory' ? '#f3eddb' : living?.throw === 'olive' ? '#777957' : q ? '#cdbb9c' : '#e2d5bd', 'knit')
     void bw
   } else if (one) k.pillow(w / 2, back + 80, seat + 150, Math.min(400, inner), 300, 130, accent[Math.floor(k.rnd() * 5)], Math.PI / 2 - 0.36, 0.06, 'knit')
 }

@@ -1,3 +1,4 @@
+import { livingDefaults, mediaBase, type Living } from './living'
 import { burnerCenter, config, counters, cutout, faceColor, stoneColor, type Kitchen } from './kitchen'
 import { chaiseWidth, type Product } from './products'
 
@@ -30,7 +31,7 @@ const isWood = (hex: string) => { const n = parseInt(hex.slice(1), 16), r = n >>
 const soft = new Set(['sofa', 'corner', 'armchair', 'rug', 'roundrug'])
 
 /** One description drives the 2D symbol, the 3D model and the catalog picture. */
-export function parts(p: Product, size: { w: number; d: number; h: number; kitchen?: Kitchen } = p, color = p.color): Part[] {
+export function parts(p: Product, size: { w: number; d: number; h: number; kitchen?: Kitchen; living?: Living } = p, color = p.color): Part[] {
   const { w, d, h } = size
   const out: Part[] = []
   // x0/y0 are measured from the back-left corner.
@@ -40,6 +41,23 @@ export function parts(p: Product, size: { w: number; d: number; h: number; kitch
   }
   const box = (x: number, y: number, z: number, pw: number, pd: number, ph: number, c?: string, o?: Partial<Part>) => at('box', x, y, z, pw, pd, ph, c, o)
   const cyl = (x: number, y: number, z: number, pw: number, pd: number, ph: number, c?: string, o?: Partial<Part>) => at('cyl', x, y, z, pw, pd, ph, c, o)
+  if (p.kind === 'round' && p.id.startsWith('l-')) {
+    const o = { ...livingDefaults(p), ...size.living }
+    const tone = o.surface === 'oak' ? '#d4b28a' : o.surface === 'walnut' ? '#70432e' : o.surface === 'marble' ? '#ffffff' : '#e6d4ba'
+    const t = Math.min(46, h * .13)
+    if (o.shape === 'nest') {
+      const a = Math.min(w * .295, d * .5), b = Math.min(w * .22, d * .38)
+      cyl(0, 0, h - t, 2*a, 2*a, t, tone)
+      cyl(w - 2*b, d - 2*b, h*.74 - t, 2*b, 2*b, t, cream)
+      cyl(a*.7, a*.7, 0, a*.6, a*.6, h - t, tone)
+      cyl(w - b*1.3, d - b*1.3, 0, b*.6, b*.6, h*.74 - t, tone)
+    } else {
+      cyl(0, 0, h - t, w, d, t, tone)
+      const r = Math.min(w*.135, d*.245)
+      for (const x of [.28,.72]) cyl(x*w-r, d/2-r, 0, 2*r, 2*r, h-t, tone)
+    }
+    return out
+  }
   if (p.kind === 'culinary' || size.kitchen) {
     const o = config(p.id,size.kitchen), front = faceColor(o.front,color)
     const counter = counters.includes(p.id), t = counter ? Math.min(h/2,+o.thickness) : 0
@@ -94,6 +112,19 @@ export function parts(p: Product, size: { w: number; d: number; h: number; kitch
     if (top !== color) box(0, 0, h - 38, w, d + 10, 38, top, { m: 'stone' })
   }
 
+  if (size.living && (p.kind === 'upper' || p.kind === 'cabinet')) {
+    const z = mediaBase(h, size.living.mount ?? livingDefaults(p)?.mount)
+    box(0, 0, z, w, d, h - z, color)
+    if (z) for (const x of [70, w-70]) for (const y of [55, d-55]) cyl(x-16,y-16,0,32,32,z,dark)
+    return out
+  }
+  if (p.id === 'l-arc') {
+    const r = Math.min(w * .19, d * .48)
+    cyl(0,d/2-r,0,r*2,r*2,38,dark)
+    cyl(r-10,d/2-10,38,20,20,h-38,color)
+    cyl(w-2*r,d/2-r,h*.85-r,r*2,r*2,r,color,{ glow:true })
+    return out
+  }
   switch (p.kind) {
     case 'sofa': case 'armchair': case 'corner': {
       const main = p.short ?? d

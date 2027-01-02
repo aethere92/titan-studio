@@ -60,6 +60,8 @@ import {
 import { canSit, viewpoint } from '../state/teleport'
 import { isPhone } from './responsive'
 import { wallUnits } from '../catalog/kitchen'
+import { livingDefaults, livingTitle } from '../catalog/living'
+import { LivingOptions } from './LivingOptions'
 import { KitchenOptions, hasKitchen } from './KitchenOptions'
 import { Btn, CmField, cx, IconBtn } from './kit'
 import s from './Inspector.module.css'
@@ -202,7 +204,8 @@ function Single({ item }: { item: Item }) {
   const p = model ?? productById(item.product)!
   const view = useStore(v => v.view)
   const turns = useViewQuarter(view)
-  const level = useStore(v => v.details) ?? (hasKitchen(item) ? 1 : 0)
+  const living = !customId(p.id) && livingDefaults(p)
+  const level = useStore(v => v.details) ?? (living || hasKitchen(item) ? 1 : 0)
   const [linked, link] = useState(customId(p.id))
   const sliding = useRef(false)
   const [roomRef, setRoomRef] = useState(false)
@@ -211,7 +214,9 @@ function Single({ item }: { item: Item }) {
   const room = roomAt(house, item.x, item.y),
     base = support(item, items)
   const target = roomRef ? room : (base ?? room)
-  const thumb = p.thumbnail ?? (customId(p.id) ? null : publicFile(`thumbs/${p.id}.webp`))
+  const title = item.label || livingTitle(p,item.living)
+  const variant = item.living?.shape ?? item.living?.pattern ?? item.living?.species
+  const thumb = p.thumbnail ?? (customId(p.id) ? null : publicFile(`thumbs/${variant ? 'l-'+variant : p.id}.webp`))
   const editable = !p.brand || equipment.includes(p)
   const changed = (!customId(item.product) || !!model) && (item.w !== p.w || item.d !== p.d || item.h !== p.h)
   const patch = (data: Partial<Item>) => patchItem(item.id, data)
@@ -230,12 +235,12 @@ function Single({ item }: { item: Item }) {
   const alignmentTurns = useViewQuarter(view, base && target === base ? base.rot : 0)
   const status = bad.map(b => b.text).join(' · ')
   return (
-    <aside data-drawer data-level={level} className={cx(s.card, s.single)} aria-label={'Obiect selectat: ' + (item.label || p.name)}>
+    <aside data-drawer data-level={level} className={cx(s.card, s.single)} aria-label={'Obiect selectat: ' + title}>
       <SheetHandle level={level} />
       <div className={s.head}>
         {thumb ? <img src={thumb} alt="" width={42} height={42} /> : <Box />}
         <div className={s.identity}>
-          <h2 title={item.label || p.name}>{item.label || p.name}</h2>
+          <h2 title={title}>{title}</h2>
           <p>{[p.brand, room?.name].filter(Boolean).join(' · ')}</p>
         </div>
         <span role="status" className={s.status}>
@@ -321,6 +326,7 @@ function Single({ item }: { item: Item }) {
       </div>
 
       <div className={s.details}>
+        {living && <Section title="Aspect și materiale" initial><LivingOptions key={item.id} item={item} base={living} /></Section>}
         {hasKitchen(item) && <Section title="Bucătărie" initial><KitchenOptions key={item.id} items={[item]} /></Section>}
         <Section title="Transformare" initial>
           {['k-tall','k-cold','k-tower','k-side'].includes(item.product) && (
@@ -500,7 +506,7 @@ function Single({ item }: { item: Item }) {
             </div>
           </Section>
         )}
-        {!hasKitchen(item) && !p.model && (!equipment.includes(p) || !p.brand) && (
+        {!living && !hasKitchen(item) && !p.model && (!equipment.includes(p) || !p.brand) && (
           <Section title="Aspect și materiale">
             <div className={s.colors}>
               {swatches.map(c => (

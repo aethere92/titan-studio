@@ -1,4 +1,5 @@
-import { Children, lazy, Suspense, useState, type CSSProperties, type ReactNode } from 'react'
+import { Configurator, type Group } from './Configurator'
+import { Children, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   cabinets,
   config,
@@ -21,7 +22,7 @@ import { cm } from '../model/units'
 import { roomAt } from '../model/house'
 import type { Item } from '../model/types'
 import { applyKitchen, kitchenPreview, useDesign, useHouse, type KitchenEdit } from '../state/store'
-import { Check, Rotate3D, SlidersHorizontal, RotateCcw } from 'lucide-react'
+import { Check, SlidersHorizontal } from 'lucide-react'
 import { productById, swatches } from '../catalog/products'
 import walnut from '../assets/worktop-walnut.webp'
 import honey from '../assets/worktop-honey.webp'
@@ -30,7 +31,7 @@ import oak from '../assets/oak.webp'
 import ash from '../assets/ash.webp'
 import stone from '../assets/stone.webp'
 import plaster from '../assets/plaster.webp'
-import { Btn, CmField, Dialog } from './kit'
+import { Btn, CmField } from './kit'
 import s from './KitchenOptions.module.css'
 
 const labels: Record<Field, string> = {
@@ -73,7 +74,7 @@ const labels: Record<Field, string> = {
 }
 export const hasKitchen = (i: Item) => configurable(i.product)
 const styled = (i: Item) => cabinets.includes(i.product) || i.product === 'k-splash'
-const Preview = lazy(() => import('./ProductPreview'))
+
 const colorNames = [
   'Alb',
   'Negru',
@@ -164,7 +165,7 @@ function SymbolView({ field, v }: { field: Field; v: string }) {
   if (['style', 'grain', 'handle', 'waterfall'].includes(field)) return <span aria-hidden className={s.diagram} data-design={v} />
   return null
 }
-type Group = { name: string; content: ReactNode }
+
 export function KitchenOptions({ items }: { items: Item[] }) {
   const [open, setOpen] = useState(false)
   const selected = items.filter(hasKitchen)
@@ -248,7 +249,6 @@ function WallHeight({
 function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
   const house = useHouse(),
     all = useDesign().items
-  const [reset, resetCamera] = useState(0)
   const [edits, setEdits] = useState(new Map<string, KitchenEdit>())
   const [page, setPage] = useState(wallUnits.includes(items[0].product) ? 'Înălțime' : ''),
     [focus, setFocus] = useState(items[0].id)
@@ -498,56 +498,8 @@ function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
       lit.filter(i => config(i.product, i.kitchen).power === 'on'),
     ),
   )
-  const active = groups.find(g => g.name === page) ?? groups[0]
-  const p = productById(id)!
   return (
-    <Dialog open title={multi ? 'Configurează selecția' : item.label || p.name} onClose={close} className={s.dialog}>
-      <div className={s.body}>
-        <div className={s.preview}>
-          <Suspense fallback={<span>Se încarcă…</span>}>
-            <Preview p={p} item={item} reset={reset} className={s.stage} />
-          </Suspense>
-          <Btn
-            icon
-            className={s.home}
-            aria-label="Recentrează previzualizarea"
-            title="Recentrează previzualizarea"
-            onClick={() => resetCamera(n => n + 1)}
-          >
-            <RotateCcw />
-          </Btn>
-          <div className={s.caption}>
-            {multi ? (
-              <select aria-label="Piesa previzualizată" value={item.id} onChange={e => setFocus(e.target.value)}>
-                {selected.map((i, n) => (
-                  <option key={i.id} value={i.id}>
-                    {n + 1}. {i.label || productById(i.product)?.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <>
-                <Rotate3D />
-                Trage pentru rotire
-              </>
-            )}
-          </div>
-        </div>
-        <div className={s.controls}>
-          {groups.length > 1 && (
-            <nav aria-label="Opțiuni bucătărie" className={s.nav}>
-              {groups.map(g => (
-                <button key={g.name} aria-pressed={active === g} onClick={() => setPage(g.name)}>
-                  {g.name}
-                </button>
-              ))}
-            </nav>
-          )}
-          <div className={s.scroll} key={active.name}>
-            {active.content}
-          </div>
-        </div>
-      </div>
+    <Configurator label="Opțiuni bucătărie" {...{ item, selected, multi, groups, page, setPage, setFocus, close }}>
       <div className={s.footer}>
         <Btn
           disabled={!edits.size}
@@ -571,6 +523,6 @@ function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
           Aplică{result.size > 1 ? ' (' + result.size + ')' : ''}
         </Btn>
       </div>
-    </Dialog>
+    </Configurator>
   )
 }

@@ -14,9 +14,9 @@ export function pack(name: string, d: Design, room?: RoomId) {
     v: 1, room, n: name, h: d.house,
     i: d.items.map((i) => {
       const p = productById(i.product), same = p && p.w === i.w && p.d === i.d && p.h === i.h
-      const named = i.label || i.groupLabel || i.kitchen
+      const named = i.label || i.groupLabel || i.kitchen || i.living
       const extra = i.group || i.hidden || named
-      return [i.product, i.x, i.y, i.rot, i.z, i.color ?? 0, ...(same && !extra && !i.owned && !i.locked ? [] : [i.w, i.d, i.h]), ...(i.owned || i.locked || extra ? [!!i.owned, !!i.locked] : []), ...(extra ? [i.group ?? 0, !!i.hidden] : []), ...(named ? [i.label ?? 0, i.groupLabel ?? 0] : []), ...(i.kitchen ? [i.kitchen] : [])]
+      return [i.product, i.x, i.y, i.rot, i.z, i.color ?? 0, ...(same && !extra && !i.owned && !i.locked ? [] : [i.w, i.d, i.h]), ...(i.owned || i.locked || extra ? [!!i.owned, !!i.locked] : []), ...(extra ? [i.group ?? 0, !!i.hidden] : []), ...(named ? [i.label ?? 0, i.groupLabel ?? 0] : []), ...(i.living ? [i.kitchen ?? 0, i.living] : i.kitchen ? [i.kitchen] : [])]
     }),
     f: Object.fromEntries(Object.entries(d.finishes).filter(([k, f]) => JSON.stringify(f) !== JSON.stringify(base[k as keyof typeof base]))),
   }
@@ -24,7 +24,7 @@ export function pack(name: string, d: Design, room?: RoomId) {
 export function unpack(raw: unknown): { name: string; design: Design; room?: RoomId } {
   const o = raw as { room?: RoomId; v?: unknown; n?: unknown; h?: unknown; i?: unknown; f?: unknown }
   if (!o || typeof o !== 'object' || o.v !== 1) throw new Error('Versiune necunoscută')
-  const items = (Array.isArray(o.i) ? o.i : []).filter(Array.isArray).map(([product, x, y, rot, z, color, w, d, h, owned, locked, group, hidden, label, groupLabel, kitchen]) => ({ product, x, y, rot, z, color, w, d, h, owned, locked, group, hidden, label, groupLabel, kitchen }))
+  const items = (Array.isArray(o.i) ? o.i : []).filter(Array.isArray).map(([product, x, y, rot, z, color, w, d, h, owned, locked, group, hidden, label, groupLabel, kitchen, living]) => ({ product, x, y, rot, z, color, w, d, h, owned, locked, group, hidden, label, groupLabel, kitchen, living }))
   return { ...(o.room && rooms.includes(o.room) && { room: o.room }), name: String(o.n ?? '').slice(0, 60) || 'Configurație primită', design: sanitize({ house: o.h, items, finishes: o.f }) }
 }
 

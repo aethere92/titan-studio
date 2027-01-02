@@ -42,6 +42,29 @@ const curtains: Seed[] = [['curtain', 3745, 5298], ['curtain', 6640, 5298, 0, { 
 const billyWhite = 'i-s59182201', billyOak = 'billy-80-oak'
 const calm: Setup['finish'] = { living: { walls: 'ivoriu', sides: { w: 'nisip' } } }
 
+function lounge(style: 'warm' | 'moody' | 'natural'): Seed[] {
+  const dark = style === 'moody', light = style === 'natural'
+  const wood = light ? oak : dark ? '#50382e' : '#7b543f'
+  const fabric = light ? '#a2ad96' : dark ? '#393839' : cream
+  return [
+    [billyWhite, 3940, 140], [billyWhite, 6540, 140], ...work(5240, 420, 0, white), ['collect', 5240, 160],
+    ['corner-l', 4365, 3550, 270, { w: 2400, color: fabric, living: {
+      pillows: light ? 'cognac' : 'olive', throw: dark ? 'olive' : 'ivory', textile: dark ? 'fabric' : 'knit', feet: dark ? 'black' : 'oak',
+    } }],
+    ['l-art', 3555, 3500, 270, { color: wood, living: { print: light ? 'sage' : dark ? 'dusk' : 'sand' } }],
+    ['l-media', 6708, 4130, 90, { color: wood, living: { front: light ? 'cane' : 'plain', led: light ? 'off' : 'on' } }],
+    ['tv-77', 6883, 4130, 90, { z: 730 }],
+    ...[3200, 5060].map((y): Seed => ['speaker-solo', 6688, y, 90, { z: 570 }]),
+    [light ? 'l-geo' : dark ? 'l-vintage' : 'l-wool', 5100, 3610, 0, { color: cream }],
+    [light ? 'l-nest' : dark ? 'l-organic' : 'l-oval', 5190, 3190, 90],
+    ['still-books', 5190, light ? 2970 : 3190, 90, { z: light ? 400 : 380, w: 340 }],
+    ['lantern', 5200, 3400],
+    [light ? 'l-monstera' : 'l-olive', 3980, 5000, 0, { w: 480, d: 480 }],
+    [light ? 'l-sheer' : 'curtain', 4110, 5298, 0, { w: 1100, color: light ? white : dark ? '#636648' : cream }],
+    ...(light ? [['slats', 6925, 3320, 90, { w: 540 }] as Seed] : []),
+    ...(dark ? [['l-arc', 4020, 2130] as Seed] : []),
+  ]
+}
 const living: Setup[] = [
   { id: 'l-nisa', name: 'Japandi · Nișă de lucru', room: 'living', japandi: true, finish: calm,
     why: 'Biroul stă încadrat între două BILLY, ca o nișă făcută pe comandă. Jumătatea dinspre fereastră rămâne doar pentru relaxare.',
@@ -89,6 +112,12 @@ const living: Setup[] = [
       [billyWhite, 3940, 140], [billyWhite, 4740, 140], [billyWhite, 5540, 140], ...work(6540, 1190, 90, white),
       ['m-friheten', 4295, 3620, 270], ...tv77(6940, 3950, 90, 'm-fjallbo'), ['rug', 5150, 3700, 0, { w: 2000, d: 2400 }], ['coffee-r', 5000, 3150], ['pendant', 5200, 3400], ['lamp', 3770, 5020], ...curtains,
     ] },
+  { id: 'l-warm', name: 'Warm Japandi', room: 'living', finish: calm, rows: lounge('warm'),
+    why: 'Colțar ivoire, travertin și nuc. Banda caldă de sub comodă luminează discret parchetul.' },
+  { id: 'l-moody', name: 'Moody Organic Modern', room: 'living', finish: { living: { walls: 'nisip' } }, rows: lounge('moody'),
+    why: 'Covorul persan și lampadarul din alamă aduc tonuri calde lângă canapeaua antracit.' },
+  { id: 'l-natural', name: 'Scandinavian Natural', room: 'living', finish: calm, rows: lounge('natural'),
+    why: 'Voalul filtrează lumina peste stejar, ratan și colțarul verde salvie. Cele două mese lasă loc spre balcon.' },
 ]
 const bedCurtains: Seed[] = [['curtain', 690, 5298], ['curtain', 2690, 5298]]
 const tv55 = (y: number, color = oak): Seed[] => [['tv-55', 3338, y, 90, { z: 880 }], ['media-hung', 3190, y, 90, { color }]]
@@ -174,7 +203,7 @@ export function withSetup(d: Design, s: Setup): Design {
   for (const [id, f] of Object.entries(s.finish ?? {}) as [RoomId, Partial<Finish>][]) finishes[id] = { ...finishes[id], sides: undefined, ...f }
   return { ...d, finishes, items: [...d.items.filter((i) => { const r = roomAt(house, i.x, i.y); return !r || !own.includes(r.id) }), ...setupItems(s, house)] }
 }
-const mark = (i: Item) => [i.product, i.x, i.y, i.rot].join()
+const mark = (i: Item) => [i.product, i.x, i.y, i.rot, i.color, JSON.stringify(Object.entries(i.living ?? {}).sort())].join()
 /** True while the room still looks exactly like the setup. */
 export function isCurrent(d: Design, s: Setup) {
   const house = getHouse(d.house), own = covers(s), now = d.items.filter((i) => { const r = roomAt(house, i.x, i.y); return r && own.includes(r.id) }).map(mark).sort()

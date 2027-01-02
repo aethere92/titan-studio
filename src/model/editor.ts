@@ -21,8 +21,8 @@ const devices = new Set<Kind>([
   'vase',
 ])
 const kind = (i: Placed) => productById(i.product)!.kind
-export const worktop = (i: Item) => !i.hidden && (i.product === 'k-shelf' || i.product === 'k-tray' || ((tops.has(kind(i)) || counters.includes(i.product)) && i.z + i.h <= 1600))
-export const portable = (i: Placed) => kitchenPortable.has(i.product) || i.product === 'speaker-solo' || devices.has(kind(i)) || (kind(i) === 'plant' && i.h < 600)
+export const worktop = (i: Item) => !i.hidden && (i.product === 'k-shelf' || i.product === 'k-tray' || ((tops.has(kind(i)) || ['l-media','media-hung'].includes(i.product) || counters.includes(i.product)) && i.z + i.h <= 1600))
+export const portable = (i: Placed) => kitchenPortable.has(i.product) || i.product === 'speaker-solo' || i.product === 'still-books' || i.product === 'still-tray' || devices.has(kind(i)) || (kind(i) === 'plant' && i.h < 600)
 const offset = (i: Placed) => (kind(i) === 'screen' ? 140 : 0)
 export const topZ = (i: Placed, base: Item) => base.z + base.h + offset(i)
 const local = (i: Point, base: Item) => rotate({ x: i.x - base.x, y: i.y - base.y }, -base.rot)
@@ -42,7 +42,12 @@ export function onTop(i: Placed, base: Item, strict = true) {
   if (!strict || kind(i) === 'screen') return true
   const x = Math.abs(p.x) + b.w / 2,
     y = Math.abs(p.y) + b.d / 2
-  return kind(base) === 'round' ? Math.hypot(x, y) <= base.w / 2 : x <= base.w / 2 + 1 && y <= base.d / 2 + 1
+  if(kind(base) !== 'round')return x <= base.w / 2 + 1 && y <= base.d / 2 + 1
+  if(base.living?.shape === 'nest' || (!base.living?.shape && base.product === 'l-nest')){
+    const r = Math.min(base.w*.295,base.d*.5)
+    return Math.hypot(Math.abs(p.x+base.w/2-r)+b.w/2,Math.abs(p.y+base.d/2-r)+b.d/2)<=r
+  }
+  return Math.hypot(x/base.w,y/base.d)<=.5
 }
 export function fitTop(i: Placed, base: Item) {
   if (!onTop(i, base, false)) return

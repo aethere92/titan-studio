@@ -308,7 +308,7 @@ function OpeningMark({ w, o }: { w: Wall; o: Opening }) {
 /** What an object looks like from above, around its own centre. */
 export const ItemShapes = memo(function ItemShapes({ item }: { item: Item }) {
   const p = productById(item.product)
-  const shapes = useMemo(() => (p ? fromAbove(parts(p, item, item.color ?? p.color)) : []), [p, item.w, item.d, item.h, item.color, item.kitchen])
+  const shapes = useMemo(() => (p ? fromAbove(parts(p, item, item.color ?? p.color)) : []), [p, item.w, item.d, item.h, item.color, item.kitchen, item.living])
   if (!p) return null
   return (
     <>

@@ -1,3 +1,4 @@
+import { livingDefaults, mediaBase } from '../catalog/living'
 import { config,lights,strips,counters,lightColor } from '../catalog/kitchen'
 import { parts } from '../catalog/parts'
 import { productById } from '../catalog/products'
@@ -32,7 +33,8 @@ export function describe(house: House, items: Item[], finishes: Finishes, open: 
     const p = productById(i.product); if (!p) continue
     const rot = (-i.rot * Math.PI) / 180, c = Math.cos(rot), s = Math.sin(rot)
     const put = (x: number, y: number) => [(i.x + x * c + y * s) / 1000, (i.y - x * s + y * c) / 1000]
-    for (const q of parts(p, i, i.color ?? p.color)) {
+    const sheer = i.living?.veil === 'sheer' || (!i.living?.veil && p.id === 'l-sheer')
+    for (const q of sheer ? [] : parts(p, i, i.color ?? p.color)) {
       if (q.glass || q.h < 6 || (q.w < 12 && q.d < 12)) continue
       const [x, z] = put(q.x, q.y), glow = q.glow || q.m === 'paper' ? 0.5 * sky.lamps : 0
       const k = q.shape === 'ball' ? 0.82 : 1 // a ball fills less than its box
@@ -50,10 +52,14 @@ export function describe(house: House, items: Item[], finishes: Finishes, open: 
       continue
     }
     // Hidden light strips: under the shelf with editions and under kitchen cabinets.
-    const strip = p.kind === 'collect' ? 5 : p.kind === 'upper' && p.cat === 'Bucătărie' && i.z > 1000 ? 1 : 0
-    for (let s = 0; s < strip; s++) { const [x, z] = put(i.w * ((s + 0.5) / strip - 0.5), i.d / 2 - 60); lamps.push({ x, z, y: i.z / 1000 - 0.05, i: WARM.map((v) => v * 0.17 * sky.lamps) as RGB, down: true }) }
+    const strip = i.living?.led === 'on' ? 3 : p.kind === 'collect' ? 5 : p.kind === 'upper' && p.cat === 'Bucătărie' && i.z > 1000 ? 1 : 0
+    const base = i.living?.led === 'on' ? mediaBase(i.h, i.living.mount ?? livingDefaults(p)?.mount) : 0
+    for (let s = 0; s < strip; s++) { const [x, z] = put(i.w * ((s + 0.5) / strip - 0.5), i.d / 2 - 60); lamps.push({ x, z, y: (i.z + base) / 1000 - 0.05, i: WARM.map((v) => v * 0.17 * sky.lamps) as RGB, down: true }) }
     const l = lampOf[p.kind]
-    if (l) { const big = Math.min(1.3, Math.max(0.45, i.w / 450)), k = l[1] * sky.lamps * big; lamps.push({ x: i.x / 1000, z: i.y / 1000, y: (i.z + i.h * l[0]) / 1000, i: WARM.map((v) => v * k) as RGB, down: l[2] }) }
+    if (p.id === 'l-arc') {
+      const r = Math.min(i.w*.19,i.d*.48), [x,z] = put(i.w/2-r,0)
+      lamps.push({x,z,y:(i.z+i.h*.85-r-20)/1000,i:WARM.map(v=>v*sky.lamps) as RGB,down:true})
+    } else if (l) { const big = Math.min(1.3, Math.max(0.45, i.w / 450)), k = l[1] * sky.lamps * big; lamps.push({ x: i.x / 1000, z: i.y / 1000, y: (i.z + i.h * l[0]) / 1000, i: WARM.map((v) => v * k) as RGB, down: l[2] }) }
   }
   // Rooms without a window, and the far end of the living room, have a ceiling light on.
   for (const r of house.rooms) {

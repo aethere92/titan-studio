@@ -37,11 +37,11 @@ export const lantern: Draw = (k, p, w, d, h) => {
   for (const t of [0, bh]) k.tube(ring(x, y, z + t, r * 0.16, (r * 0.16 * d) / w, 12), 3, '#8d6c47', 'plastic', true)
 }
 /** Linen with soft folds that open towards the floor. */
-export const curtain: Draw = (k, _p, w, d, h, color) => {
+export const curtain: Draw = (k, p, w, d, h, color, living) => {
   const n = Math.max(3, Math.round(w / 78)), s = k.rnd() * 6; k.sheet(n * 14, 26, (u, v) => {
     const a = u * n * 2 * Math.PI, deep = (d / 2 - 7) * (0.62 + 0.38 * (1 - v)) * (0.8 + 0.2 * Math.sin(u * 7 + s)), sway = Math.sin(v * 3 + u * 9 + s) * 5
     return [Math.min(w, Math.max(0, u * w + Math.sin(a * 2) * 6 * (1 - v * 0.6) + sway * (1 - v))), d / 2 + deep * Math.sin(a + 0.5 * Math.sin(v * 2.4 + u * 4 + s)), 8 + v * (h - 30)]
-  }, color); k.rod([-6, d / 2, h - 10], [w + 6, d / 2, h - 10], 9, INK); for (let i = 0; i <= n; i++) k.tube(ring(0, 0, 0, 1, 1, 8).map(([a, b]): V3 => [Math.min(w - 3, Math.max(3, (i * w) / n)), d / 2 + a * 14, h - 12 + b * 14]), 2, INK, 'metal', true)
+  }, color, (living?.veil ?? (p.id === 'l-sheer' ? 'sheer' : 'linen')) === 'sheer' ? 'sheer' : 'fabric'); k.rod([-6, d / 2, h - 10], [w + 6, d / 2, h - 10], 9, INK); for (let i = 0; i <= n; i++) k.tube(ring(0, 0, 0, 1, 1, 8).map(([a, b]): V3 => [Math.min(w - 3, Math.max(3, (i * w) / n)), d / 2 + a * 14, h - 12 + b * 14]), 2, INK, 'metal', true)
 }
 export const rug: Draw = (k, _p, w, d, h, color) => {
   const t = Math.max(h, 9), light = shade(color, 1.18), rows = Math.round(d / 95); k.box(0, 24, 0, w, d - 48, t, color, { m: 'knit', r: 3 })
