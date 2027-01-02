@@ -13,9 +13,11 @@ import {
   presets,
   stones,
   strips,
+  wallUnits,
   type Field,
   type Kitchen,
 } from '../catalog/kitchen'
+import { cm } from '../model/units'
 import { roomAt } from '../model/house'
 import type { Item } from '../model/types'
 import { applyKitchen, kitchenPreview, useDesign, useHouse, type KitchenEdit } from '../state/store'
@@ -28,7 +30,7 @@ import oak from '../assets/oak.webp'
 import ash from '../assets/ash.webp'
 import stone from '../assets/stone.webp'
 import plaster from '../assets/plaster.webp'
-import { Btn, Dialog } from './kit'
+import { Btn, CmField, Dialog } from './kit'
 import s from './KitchenOptions.module.css'
 
 const labels: Record<Field, string> = {
@@ -171,6 +173,7 @@ export function KitchenOptions({ items }: { items: Item[] }) {
   const summary =
     selected.length === 1 && styled(i)
       ? [
+          wallUnits.includes(i.product) && 'Înălțime ' + cm(i.h) + ' cm',
           cabinets.includes(i.product) && faces[o.front as keyof typeof faces]?.[0],
           (counters.includes(i.product) || i.product === 'k-splash') && stones[o.top as keyof typeof stones][0],
         ]
@@ -188,12 +191,66 @@ export function KitchenOptions({ items }: { items: Item[] }) {
     </>
   )
 }
+function WallHeight({
+  unit,
+  ceiling,
+  count,
+  canExtend,
+  onChange,
+}: {
+  unit: Item
+  ceiling: number
+  count: number
+  canExtend: boolean
+  onChange: (height?: number) => void
+}) {
+  const max = Math.min(ceiling, 5000)
+  const change = (height: number) => onChange(Math.min(max, height))
+  const gap = ceiling - unit.z - unit.h
+  return (
+    <section className={s.field} role="group" aria-label="Înălțime corp suspendat">
+      <div className={s.elevation}>
+        <div aria-hidden className={s.wall}>
+          <i style={{ top: Math.max(0, (gap / ceiling) * 100) + '%', height: Math.min(100, (unit.h / ceiling) * 100) + '%' }} />
+        </div>
+        <div>
+          <h3>Tavan la {cm(ceiling)} cm</h3>
+          <p>{gap === 0 ? 'Lipit de tavan' : cm(gap) + ' cm până la tavan'}</p>
+          <p>Baza la {cm(unit.z)} cm de podea</p>
+        </div>
+      </div>
+      {count === 0 ? (
+        <p>Deblochează poziția pentru a modifica înălțimea.</p>
+      ) : (
+        <>
+          <Btn className={s.extend} tone="soft" disabled={!canExtend} onClick={() => onChange()}>
+            Extinde până la tavan
+          </Btn>
+          <CmField label="Înălțime corp" min={10} value={unit.h} onCommit={change} onStep={change} />
+          <div className={s.chips}>
+            {[600, 700, 800, 900, 1000, 1100, 1200, 1400]
+              .filter(h => h <= max)
+              .map(h => (
+                <button key={h} aria-pressed={unit.h === h} onClick={() => change(h)}>
+                  {cm(h)} cm
+                </button>
+              ))}
+          </div>
+          <p className={s.summary}>
+            {gap === 0 ? 'Înălțimea se măsoară de la tavan în jos.' : 'Extinderea până la tavan păstrează baza pe loc.'}
+            {count > 1 && ' Modifici ' + count + ' corpuri.'}
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
 function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
   const house = useHouse(),
     all = useDesign().items
   const [reset, resetCamera] = useState(0)
   const [edits, setEdits] = useState(new Map<string, KitchenEdit>())
-  const [page, setPage] = useState(''),
+  const [page, setPage] = useState(wallUnits.includes(items[0].product) ? 'Înălțime' : ''),
     [focus, setFocus] = useState(items[0].id)
   const [scope, setScope] = useState(false)
   const [styleName, setStyleName] = useState('')
@@ -259,7 +316,19 @@ function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
                   v === 'original' ? change(list, () => ({ front: undefined }), 'original') : change(list, () => ({ [key]: v }))
                 }
               >
-                {background ? <span aria-hidden className={s.sample} data-turn={key === 'topGrain' && (v === 'across') !== (config(list[0].product, list[0].kitchen).top === 'wood') || undefined} style={background} /> : <SymbolView field={key} v={v} />}
+                {background ? (
+                  <span
+                    aria-hidden
+                    className={s.sample}
+                    data-turn={
+                      (key === 'topGrain' && (v === 'across') !== (config(list[0].product, list[0].kitchen).top === 'wood')) ||
+                      undefined
+                    }
+                    style={background}
+                  />
+                ) : (
+                  <SymbolView field={key} v={v} />
+                )}
                 <span>{name}</span>
                 {active && illustrated && <Check aria-hidden className={s.check} />}
               </button>
@@ -339,6 +408,36 @@ function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
         )}
       </div>,
     )
+  const suspended = selected.filter(i => wallUnits.includes(i.product))
+  if (suspended.length) {
+    const adjustable = suspended.filter(i => !i.locked)
+    const current = adjustable.find(i => i.id === item.id) ?? adjustable[0] ?? suspended[0]
+    group(
+      'Înălțime',
+      <WallHeight
+        unit={current}
+        ceiling={house.ceiling}
+        count={adjustable.length}
+        onChange={height => {
+          if (!adjustable.includes(item)) setFocus(current.id)
+          setEdits(prev => {
+            const next = new Map(prev)
+            for (const i of adjustable) {
+              const h = height ?? house.ceiling - i.z
+              const z = i.z + i.h === house.ceiling ? house.ceiling - h : Math.min(i.z, house.ceiling - h)
+              next.set(i.id, { ...prev.get(i.id), product: i.product, size: { h, z } })
+            }
+            return next
+          })
+        }}
+        canExtend={
+          adjustable.length > 0 &&
+          adjustable.every(i => i.z < house.ceiling && house.ceiling - i.z <= 5000) &&
+          adjustable.some(i => i.z + i.h !== house.ceiling)
+        }
+      />,
+    )
+  }
   group(
     'Corp',
     field('layout', targets('k-base', 'k-drawers', 'k-island', 'k-peninsula', 'k-sink')),
@@ -374,7 +473,10 @@ function KitchenDialog({ items, close }: { items: Item[]; close: () => void }) {
       paint.filter(i => tops.includes(i) || i.product === 'k-splash'),
       tops.length ? 'Material blat' : 'Placaj',
     ),
-    field('topGrain', tops.filter(i => ['wood','pale','honey','walnut'].includes(config(i.product,i.kitchen).top))),
+    field(
+      'topGrain',
+      tops.filter(i => ['wood', 'pale', 'honey', 'walnut'].includes(config(i.product, i.kitchen).top)),
+    ),
     field('thickness', tops),
     field('waterfall', targets(...islands)),
   )

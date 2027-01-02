@@ -64,6 +64,7 @@ export function cutout(w: number, d: number, insert: string) {
   return { w: Math.min(w * 0.86, insert === 'sink' ? 760 : 720), d: Math.min(d * 0.68, 480) }
 }
 export const lights = ['k-spot', 'k-opal', 'k-rattan', 'k-mushroom']
+export const wallUnits = ['k-upper', 'k-hood-in', 'k-niche']
 export const strips = ['k-upper', 'k-hood-in', 'k-niche', 'k-shelf']
 export const kitchenPortable = new Set(
   additions.filter(p => p.type === 'Decor' || ['k-retro', 'k-mushroom', 'k-hob'].includes(p.id)).map(p => p.id),

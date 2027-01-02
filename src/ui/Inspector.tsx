@@ -59,6 +59,7 @@ import {
 } from '../state/store'
 import { canSit, viewpoint } from '../state/teleport'
 import { isPhone } from './responsive'
+import { wallUnits } from '../catalog/kitchen'
 import { KitchenOptions, hasKitchen } from './KitchenOptions'
 import { Btn, CmField, cx, IconBtn } from './kit'
 import s from './Inspector.module.css'
@@ -322,7 +323,7 @@ function Single({ item }: { item: Item }) {
       <div className={s.details}>
         {hasKitchen(item) && <Section title="Bucătărie" initial><KitchenOptions key={item.id} items={[item]} /></Section>}
         <Section title="Transformare" initial>
-          {['k-tall','k-cold','k-tower','k-upper','k-hood-in','k-side'].includes(item.product) && (
+          {['k-tall','k-cold','k-tower','k-side'].includes(item.product) && (
             <Btn tone="soft" disabled={item.locked || house.ceiling <= item.z} onClick={() => patch({ h: house.ceiling - item.z })}>
               Extinde până la tavan
             </Btn>
@@ -388,7 +389,13 @@ function Single({ item }: { item: Item }) {
                     ['h', 'Înălțime'],
                   ] as const
                 ).map(([k, label]) => (
-                  <div key={k}>{field(label, item[k], v => patch(resize(item, k, v, linked)), k === 'h' ? 1 : 10)}</div>
+                  <div key={k}>{field(label, item[k], v => {
+                    const size = resize(item, k, v, linked)
+                    if (size.h && wallUnits.includes(item.product) && item.z + item.h === house.ceiling) {
+                      const h = Math.min(size.h, house.ceiling)
+                      patch({ ...size, h, z: house.ceiling - h })
+                    } else patch(size)
+                  }, k === 'h' ? 1 : 10)}</div>
                 ))}
               </div>
             </>

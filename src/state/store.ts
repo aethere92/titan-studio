@@ -348,10 +348,10 @@ export function addItem(p: Placed): string | null {
   const id = uid(); change((d) => ({ ...d, items: [...d.items, { id, ...p }] })); select(id); return id
 }
 // Apply only the fields edited locally, in a single undo step.
-export type KitchenEdit = { product: string; color?: string; kitchen?: Item['kitchen'] }
+export type KitchenEdit = { product: string; size?: Pick<Item,'h'|'z'>; color?: string; kitchen?: Item['kitchen'] }
 export function kitchenPreview(i: Item, edit?: KitchenEdit): Item {
   if (!edit || i.product !== edit.product) return i
-  return { ...i, color: edit.color ?? i.color, kitchen: edit.kitchen ? { ...i.kitchen, ...edit.kitchen } : i.kitchen }
+  return { ...i, ...(!i.locked && edit.size), color: edit.color ?? i.color, kitchen: edit.kitchen ? { ...i.kitchen, ...edit.kitchen } : i.kitchen }
 }
 export function applyKitchen(edits: Map<string, KitchenEdit>) {
   change(d => ({ ...d, items: d.items.map(i => kitchenPreview(i, edits.get(i.id))) }))
